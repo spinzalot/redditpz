@@ -2133,7 +2133,7 @@
     powerClass = c; powerData = null; powerImg = null; powerTimes = times;
     const box = document.createElement('div');
     box.id = 'powerBox';
-    let ftp = 0; try { ftp = Number(localStorage.getItem('rpzFtp')) || 0; } catch (e) {}
+    let ftp = 0, maxHr = 0; try { ftp = Number(localStorage.getItem('rpzFtp')) || 0; maxHr = Number(localStorage.getItem('rpzMaxHr')) || 0; } catch (e) {}
     // The graph names the class, so the popup doesn't: just which ride (a picker when there are several),
     // the graph, the power switch with FTP, and Copy / Share. A status line shows only while loading or on trouble.
     const when = t => 'Ridden ' + new Date(t * 1000).toLocaleString(undefined,
@@ -2147,17 +2147,24 @@
       '<div id="powerMsg" class="muted pwrMsg">Getting your ride from Strava...</div>' +
       '<canvas id="powerCanvas" class="hidden"></canvas>' +
       '<div class="row" style="margin-top:10px;align-items:center">' +
-      '<label style="margin:0;display:flex;align-items:center;gap:6px"><input type="checkbox" id="powerMine" checked onchange="showMine=this.checked; drawPower()">My power</label>' +
+      '<div class="seg pwrChips"><button type="button" id="chipPower" class="on" onclick="toggleTrace(\'power\')">Power</button>' +
+        '<button type="button" id="chipHr" onclick="toggleTrace(\'hr\')">❤ HR</button>' +
+        '<button type="button" id="chipCad" onclick="toggleTrace(\'cad\')">⟳ Cadence</button></div>' +
       '<label for="powerFtp" style="margin:0 0 0 8px">FTP</label>' +
       '<input id="powerFtp" type="number" inputmode="numeric" min="50" max="600" value="' + (ftp || st.ftp || '') + '"' +
       ' style="width:80px;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px" oninput="drawPower()">' +
       '<label style="margin:0 0 0 8px;display:flex;align-items:center;gap:6px" title="Zone watts on the graph. They give away your FTP, so they\'re off unless you turn them on.">' +
-      '<input type="checkbox" id="powerWatts"' + (showWatts ? ' checked' : '') + ' onchange="setWatts(this.checked)">Watts</label></div>' +
+      '<input type="checkbox" id="powerWatts"' + (showWatts ? ' checked' : '') + ' onchange="setWatts(this.checked)">Watts</label>' +
+      '<span id="maxHrBox" class="hidden" style="display:inline-flex;align-items:center;gap:6px;margin-left:8px">' +
+        '<label for="powerMaxHr" style="margin:0" title="For your heart-rate zones (Peloton\'s: 65 / 75 / 85 / 95% of max). Kept on this device only.">Max HR</label>' +
+        '<input id="powerMaxHr" type="number" inputmode="numeric" min="120" max="230" value="' + (maxHr || '') + '"' +
+        ' style="width:70px;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px" oninput="drawPower()"></span></div>' +
       '<div class="pwrStrava" id="powerStrava"></div>' +
       '<div class="row pwrBtns"><button class="primary" id="powerCopy" disabled onclick="sharePower(false)">Copy</button>' +
       (CAN_SHARE ? '<button id="powerShare" disabled onclick="sharePower(true)">Share</button>' : '') + '</div></div>';
     box.onclick = closePower;
     document.body.appendChild(box);
+    syncChips();
     api('image', { id: c.id }).then(png => {
       if (powerClass !== c) return;
       powerImg = new Image();
@@ -2177,13 +2184,14 @@
     powerData = null; powerFailed = '';
     if ($('powerStrava')) $('powerStrava').innerHTML = '';
     powerStatus('Getting your ride from Strava...');
-    $('powerMine').disabled = false;
+    traceMissing = {};
     const key = rodeAt + '|' + c.len;
     try {
       const data = powerCache.get(key) || await api('power', { rodeAt: rodeAt, lengthMin: c.len });
       powerCache.set(key, data);   // reopening the same ride this session costs no Strava call
       if (powerClass !== c || ($('powerRide') && Number($('powerRide').value) !== rodeAt)) return;
       powerData = data;
+      traceMissing = { hr: !(data.heartrate && data.heartrate.length), cad: !(data.cadences && data.cadences.length) };
       if (!$('powerFtp').value && data.ftp) $('powerFtp').value = data.ftp;
       // Strava's brand rules: data from Strava links back to it ("View on Strava").
       $('powerStrava').innerHTML = data.id ? STRAVA_BADGE + '<a class="viewStrava" href="https://www.strava.com/activities/' + Number(data.id) +
@@ -2191,12 +2199,32 @@
     } catch (e) {
       if (powerClass !== c) return;
       powerFailed = 'Couldn\'t get your power from Strava: ' + (e.message || String(e));
-      $('powerMine').checked = false; $('powerMine').disabled = true;
+      traceMissing = { power: true, hr: true, cad: true };
     }
-    drawPower();
+    syncChips(); drawPower();
   }
   const powerCache = new Map();
   let showMine = true, powerFailed = '';
+  // Heart rate and cadence: strips under the class graph, on the same time axis. Off until turned on;
+  // each switch and the max HR are remembered on this device. One Strava request brings all three traces.
+  let showHr = false, showCad = false, traceMissing = {};
+  try { showHr = localStorage.getItem('rpzShowHr') === '1'; showCad = localStorage.getItem('rpzShowCad') === '1'; } catch (e) {}
+  function toggleTrace(k) {
+    if (traceMissing[k]) return;
+    if (k === 'power') showMine = !showMine;
+    if (k === 'hr') { showHr = !showHr; try { localStorage.setItem('rpzShowHr', showHr ? '1' : '0'); } catch (e) {} }
+    if (k === 'cad') { showCad = !showCad; try { localStorage.setItem('rpzShowCad', showCad ? '1' : '0'); } catch (e) {} }
+    syncChips(); drawPower();
+  }
+  function syncChips() {
+    const set = (id, on, missing, what) => { const b = $(id); if (!b) return;
+      b.classList.toggle('on', on && !missing); b.disabled = !!missing;
+      b.title = missing ? 'This ride has no ' + what + ' on Strava' : ''; };
+    set('chipPower', showMine, traceMissing.power, 'power');
+    set('chipHr', showHr, traceMissing.hr, 'heart rate');
+    set('chipCad', showCad, traceMissing.cad, 'cadence');
+    if ($('maxHrBox')) $('maxHrBox').classList.toggle('hidden', !(showHr && !traceMissing.hr));
+  }
   // "Powered by Strava" (official artwork in strava/, from Strava's brand guidelines page) beside the link.
   const STRAVA_BADGE = '<img class="pwdStrava" src="strava/api_logo_pwrdBy_strava_horiz_orange.svg" alt="Powered by Strava" onerror="this.remove()">';
   // Zone watts on the graph: off by default because they give away FTP; what's on screen is what gets copied.
@@ -2223,9 +2251,13 @@
     const ftp = Number($('powerFtp').value);
     try { if (ftp) localStorage.setItem('rpzFtp', String(ftp)); } catch (e) {}
     const W = powerImg.naturalWidth, H = powerImg.naturalHeight;
-    cv.width = W; cv.height = H;
+    const strips = powerData && !powerFailed ? [showHr && !traceMissing.hr && 'hr', showCad && !traceMissing.cad && 'cad'].filter(Boolean) : [];
+    const stripH = Math.round(H * 0.24);
+    cv.width = W; cv.height = H + strips.length * stripH;
     const g = cv.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, cv.height);
     g.drawImage(powerImg, 0, 0);
+    if (strips.length) drawStrips(g, W, H, stripH, strips);
     const ready = on => { $('powerCopy').disabled = !on; if ($('powerShare')) $('powerShare').disabled = !on; };
     cv.classList.remove('hidden');
     if (!showMine || powerFailed) {   // Sourdough's graph on its own
@@ -2272,6 +2304,62 @@
     ready(true);
   }
   const PINK = '#d4008f';
+  // Peloton's heart-rate zones as a % of max: Z1 < 65, Z2 65-75, Z3 75-85, Z4 85-95, Z5 95+.
+  const HR_ZONES = [0, 65, 75, 85, 95];
+  const HR_ZONE_COLORS = ['#dbeafe', '#dcfce7', '#fef9c3', '#ffedd5', '#fee2e2'];
+  function drawStrips(g, W, H, stripH, strips) {
+    const secs = powerClass.len * 60, sx = W / GRAPH.w, sy = H / GRAPH.h;
+    const x0 = GRAPH.left * sx, x1 = GRAPH.right * sx;
+    const font = (weight, px) => weight + ' ' + Math.round(px * sy) + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+    const maxHr = Number(($('powerMaxHr') || {}).value) || 0;
+    try { if (maxHr) localStorage.setItem('rpzMaxHr', String(maxHr)); } catch (e) {}
+    strips.forEach((k, i) => {
+      const top = H + i * stripH, pad = Math.round(stripH * 0.12), yT = top + pad, yB = top + stripH - pad;
+      const raw = (k === 'hr' ? powerData.heartrate : powerData.cadences).slice(0, secs);
+      const vals = smooth(raw, 5), seen = raw.filter(v => v > 0);
+      const avg = seen.length ? Math.round(seen.reduce((a, b) => a + b, 0) / seen.length) : 0;
+      let lo, hi;
+      if (k === 'cad') { lo = 40; hi = 120; }
+      else {
+        const mx = Math.max(...seen, 0), mn = Math.min(...seen, mx);
+        lo = Math.floor(Math.min(mn, maxHr ? maxHr * 0.5 : mn) / 10) * 10 - 10;
+        hi = Math.ceil(Math.max(mx, maxHr || 0) / 10) * 10 + 5;
+      }
+      const yOf = v => yB - (yB - yT) * (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo);
+      g.save();
+      g.strokeStyle = '#e5e7eb'; g.lineWidth = Math.max(1, W / 1000);
+      g.strokeRect(x0, yT, x1 - x0, yB - yT);
+      g.beginPath(); g.rect(x0, yT, x1 - x0, yB - yT); g.clip();
+      if (k === 'hr' && maxHr) {   // zone bands from max HR
+        HR_ZONES.forEach((p, z) => {
+          const from = maxHr * p / 100, to = z < 4 ? maxHr * HR_ZONES[z + 1] / 100 : hi;
+          g.fillStyle = HR_ZONE_COLORS[z]; g.fillRect(x0, yOf(to), x1 - x0, yOf(from) - yOf(to));
+        });
+      }
+      g.setLineDash([4 * sx, 4 * sx]); g.strokeStyle = '#cbd5e1';   // guide lines
+      (k === 'cad' ? [80, 90, 100] : []).concat(k === 'hr' ? [] : []).forEach(v => { g.beginPath(); g.moveTo(x0, yOf(v)); g.lineTo(x1, yOf(v)); g.stroke(); });
+      g.setLineDash([]);
+      g.strokeStyle = k === 'hr' ? '#b91c1c' : '#4f46e5'; g.lineWidth = Math.max(1.5, W / 560); g.lineJoin = 'round';
+      g.beginPath();
+      vals.forEach((v, s) => { const x = x0 + (x1 - x0) * s / secs, y = yOf(v); s ? g.lineTo(x, y) : g.moveTo(x, y); });
+      g.stroke();
+      g.restore();
+      // label column: what, and its average
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = k === 'hr' ? '#b91c1c' : '#4f46e5';
+      g.font = font(700, 15); g.fillText(k === 'hr' ? '❤ HR' : 'RPM', x0 / 2, top + stripH / 2 - 11 * sy);
+      g.font = font(700, 19); g.fillText(String(avg), x0 / 2, top + stripH / 2 + 11 * sy);
+      if (k === 'cad') {   // guide labels
+        g.textAlign = 'right'; g.font = font(600, 12); g.fillStyle = '#94a3b8';
+        [80, 90, 100].forEach(v => g.fillText(String(v), x1 - 3 * sx, yOf(v) - 6 * sy));
+      }
+      if (k === 'hr' && maxHr) {
+        g.textAlign = 'right'; g.font = font(700, 12); g.fillStyle = '#64748b';
+        HR_ZONES.forEach((p, z) => { const yz = yOf(z < 4 ? maxHr * (p + HR_ZONES[z + 1]) / 200 : (maxHr * 0.95 + hi) / 2);
+          if (yz > yT + 6 * sy && yz < yB - 4 * sy) g.fillText('Z' + (z + 1), x1 - 3 * sx, yz); });
+      }
+    });
+  }
   function mmss(sec) { const m = Math.floor(sec / 60), s = Math.round(sec % 60); return (m ? m : '') + ':' + String(s).padStart(2, '0'); }
   // Average power, Coggan NP / TSS, and seconds in each zone, from one-per-second watts.
   function rideStats(w, ftp) {
