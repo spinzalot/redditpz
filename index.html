@@ -225,19 +225,18 @@
     .pwrX { position:absolute; top:8px; right:8px; width:30px; height:30px; padding:0; border-radius:50%; border:0;
             background:#f2f2f7; color:#636366; font-size:15px; line-height:30px; }
     .pwrTop { min-height:32px; display:flex; align-items:center; padding-right:40px; margin-bottom:8px; font-size:15px; }
-    .pwrCtl { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-top:10px; align-items:stretch; }
-    .pwrCtl .tg { width:100%; margin:0; padding:9px 4px; font-size:15px; font-weight:600; border-radius:10px;
+    .pwrCtl { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; margin-top:10px; align-items:stretch; }
+    .pwrCtl .tg { width:100%; margin:0; padding:9px 2px; font-size:14px; font-weight:600; border-radius:10px;
                   border:1px solid var(--line); background:#fff; color:var(--ink); white-space:nowrap; }
     .pwrCtl .tg.on { background:var(--ink); border-color:var(--ink); color:#fff; }
     .pwrCtl .tg:disabled { opacity:.35; }
     .numIn { position:relative; display:block; margin:0; }
-    .numIn input { width:100%; box-sizing:border-box; font-size:16px; padding:8px 34px 8px 10px; background:transparent;
+    .numIn input { width:100%; box-sizing:border-box; font-size:16px; padding:8px 26px 8px 8px; background:transparent;
                    border:1px solid var(--line); border-radius:10px; }
-    .numIn span { position:absolute; right:8px; bottom:6px; font-size:11px; color:var(--muted); pointer-events:none; }
+    .numIn input { -moz-appearance:textfield; appearance:textfield; }
+    .numIn input::-webkit-inner-spin-button, .numIn input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+    .numIn span { position:absolute; right:6px; bottom:5px; font-size:10px; color:var(--muted); pointer-events:none; }
     .numIn.off { opacity:.4; }
-    .pwrChecks { display:flex; flex-direction:column; justify-content:center; gap:2px; font-size:14px; }
-    .pwrChecks label { margin:0; display:flex; align-items:center; gap:6px; white-space:nowrap; }
-    .pwrChecks input { margin:0; }
     .pwrStrava { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; min-height:0; }
     .pwrStrava:empty { display:none; }
     .pwrStrava .pwdStrava { height:16px; }
@@ -2164,13 +2163,11 @@
         '<button type="button" id="chipPower" class="tg on" onclick="toggleTrace(\'power\')">⚡ Pwr</button>' +
         '<button type="button" id="chipHr" class="tg" onclick="toggleTrace(\'hr\')">❤️ HR</button>' +
         '<button type="button" id="chipCad" class="tg" onclick="toggleTrace(\'cad\')">🌀 RPM</button>' +
+        '<button type="button" id="chipWatts" class="tg' + (showWatts ? ' on' : '') + '" onclick="setWatts(!showWatts)" title="Zone watts on the graph. They give away your FTP, so they\'re off unless you turn them on.">Watts</button>' +
+        '<button type="button" id="chipNums" class="tg' + (showNums ? ' on' : '') + '" onclick="setNums(!showNums)" title="Power, NP, output and the HR / RPM averages. Turn off to share without them.">Stats</button>' +
         '<label class="numIn" title="Your FTP, for the power zones"><input id="powerFtp" type="number" inputmode="numeric" min="50" max="600" value="' + (ftp || st.ftp || '') + '" oninput="drawPower()"><span>FTP</span></label>' +
         '<label class="numIn" id="maxHrBox" title="Your max heart rate, for Peloton\'s heart-rate zones (65 / 75 / 85 / 95% of max). Kept on this device only.">' +
           '<input id="powerMaxHr" type="number" inputmode="numeric" min="120" max="230" value="' + (maxHr || '') + '" oninput="drawPower()"><span>Max</span></label>' +
-        '<div class="pwrChecks">' +
-          '<label title="Zone watts on the graph. They give away your FTP, so they\'re off unless you turn them on."><input type="checkbox" id="powerWatts"' + (showWatts ? ' checked' : '') + ' onchange="setWatts(this.checked)">Watts</label>' +
-          '<label title="Power, NP, output and the HR / RPM averages. Turn off to share without them."><input type="checkbox" id="powerNums"' + (showNums ? ' checked' : '') + ' onchange="setNums(this.checked)">Numbers</label>' +
-        '</div>' +
       '</div>' +
       '<div class="pwrStrava" id="powerStrava"></div>' +
       '<div class="row pwrBtns"><button class="primary" id="powerCopy" disabled onclick="sharePower(false)">Copy</button>' +
@@ -2244,8 +2241,8 @@
   let showWatts = false; try { showWatts = localStorage.getItem('rpzWatts') === '1'; } catch (e) {}
   // Numbers on the graph (Power / NP / Output line and the strip averages): on unless turned off; per device.
   let showNums = true; try { showNums = localStorage.getItem('rpzNums') !== '0'; } catch (e) {}
-  function setNums(on) { showNums = on; try { localStorage.setItem('rpzNums', on ? '1' : '0'); } catch (e) {} drawPower(); }
-  function setWatts(on) { showWatts = on; try { localStorage.setItem('rpzWatts', on ? '1' : '0'); } catch (e) {} drawPower(); }
+  function setNums(on) { showNums = on; try { localStorage.setItem('rpzNums', on ? '1' : '0'); } catch (e) {} if ($('chipNums')) $('chipNums').classList.toggle('on', on); drawPower(); }
+  function setWatts(on) { showWatts = on; try { localStorage.setItem('rpzWatts', on ? '1' : '0'); } catch (e) {} if ($('chipWatts')) $('chipWatts').classList.toggle('on', on); drawPower(); }
   /** The watts at each zone boundary, on small white tags just inside the graph's right edge. */
   function drawWatts(g, W, H, ftp) {
     if (!showWatts || !(ftp >= 50)) return;
