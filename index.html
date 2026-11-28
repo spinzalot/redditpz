@@ -2155,6 +2155,8 @@
       ' style="width:80px;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:8px" oninput="drawPower()">' +
       '<label style="margin:0 0 0 8px;display:flex;align-items:center;gap:6px" title="Zone watts on the graph. They give away your FTP, so they\'re off unless you turn them on.">' +
       '<input type="checkbox" id="powerWatts"' + (showWatts ? ' checked' : '') + ' onchange="setWatts(this.checked)">Watts</label>' +
+      '<label style="margin:0 0 0 8px;display:flex;align-items:center;gap:6px" title="Power, NP, output and the HR / cadence averages. Turn off to share without them.">' +
+      '<input type="checkbox" id="powerNums"' + (showNums ? ' checked' : '') + ' onchange="setNums(this.checked)">Numbers</label>' +
       '<span id="maxHrBox" class="hidden" style="display:inline-flex;align-items:center;gap:6px;margin-left:8px">' +
         '<label for="powerMaxHr" style="margin:0" title="For your heart-rate zones (Peloton\'s: 65 / 75 / 85 / 95% of max). Kept on this device only.">Max HR</label>' +
         '<input id="powerMaxHr" type="number" inputmode="numeric" min="120" max="230" value="' + (maxHr || '') + '"' +
@@ -2229,6 +2231,9 @@
   const STRAVA_BADGE = '<img class="pwdStrava" src="strava/api_logo_pwrdBy_strava_horiz_orange.svg" alt="Powered by Strava" onerror="this.remove()">';
   // Zone watts on the graph: off by default because they give away FTP; what's on screen is what gets copied.
   let showWatts = false; try { showWatts = localStorage.getItem('rpzWatts') === '1'; } catch (e) {}
+  // Numbers on the graph (Power / NP / Output line and the strip averages): on unless turned off; per device.
+  let showNums = true; try { showNums = localStorage.getItem('rpzNums') !== '0'; } catch (e) {}
+  function setNums(on) { showNums = on; try { localStorage.setItem('rpzNums', on ? '1' : '0'); } catch (e) {} drawPower(); }
   function setWatts(on) { showWatts = on; try { localStorage.setItem('rpzWatts', on ? '1' : '0'); } catch (e) {} drawPower(); }
   /** The watts at each zone boundary, on small white tags just inside the graph's right edge. */
   function drawWatts(g, W, H, ftp) {
@@ -2255,8 +2260,10 @@
     // With strips: Sourdough's graph is cut just under its time labels, the strips follow, and the numbers
     // line goes at the very bottom, so one crop still removes every number.
     const stripH = Math.round(H * 0.24);
-    const crop = strips.length ? Math.round(GRAPH.cropY * H / GRAPH.h) : H;
-    const numbersH = strips.length ? Math.round(52 * H / GRAPH.h) : 0;
+    // Numbers off (with my power showing): no numbers line, and Sourdough's empty bottom band is trimmed too.
+    const numsOff = !showNums && showMine && powerData && !powerFailed;
+    const crop = strips.length || numsOff ? Math.round(GRAPH.cropY * H / GRAPH.h) : H;
+    const numbersH = strips.length && !numsOff ? Math.round(52 * H / GRAPH.h) : 0;
     cv.width = W; cv.height = crop + strips.length * stripH + numbersH;
     const g = cv.getContext('2d');
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, cv.height);
@@ -2304,7 +2311,7 @@
     if (powerData.cadence && !strips.includes('cad')) parts.push('RPM: ' + powerData.cadence);   // a strip shows its own average
     if (powerData.hr && !strips.includes('hr')) parts.push('HR: ' + powerData.hr);
     g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = font(700, 17); g.fillStyle = '#1e293b';
-    g.fillText(parts.join('    '), x0, numbersY);
+    if (showNums) g.fillText(parts.join('    '), x0, numbersY);
     powerStatus('');
     ready(true);
   }
@@ -2353,7 +2360,7 @@
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = k === 'hr' ? '#b91c1c' : '#4f46e5';
       g.font = font(700, 15); g.fillText(k === 'hr' ? '❤ HR' : 'RPM', x0 / 2, top + stripH / 2 - 11 * sy);
-      g.font = font(700, 19); g.fillText(String(avg), x0 / 2, top + stripH / 2 + 11 * sy);
+      if (showNums) { g.font = font(700, 19); g.fillText(String(avg), x0 / 2, top + stripH / 2 + 11 * sy); }
       if (k === 'cad') {   // guide labels
         g.textAlign = 'right'; g.font = font(600, 12); g.fillStyle = '#94a3b8';
         [80, 90, 100].forEach(v => g.fillText(String(v), x1 - 3 * sx, yOf(v) - 6 * sy));
