@@ -2099,7 +2099,7 @@
   const ZONE_PCT = [0, 55, 75, 90, 105, 120, 150, 200];
   // Sourdough's graph layout (1120 x 540): plot from x 80 to 1100 covers the whole class; zone bands are
   // 360/7 tall, Z7 starting at y 88 and Z1 ending at y 448. Kept as fractions so any image scale works.
-  const GRAPH = { w: 1120, h: 540, left: 80, right: 1100, top: 88, bottom: 448, labelY: 492, zoneLabelX: 50, mineX: 1067 };
+  const GRAPH = { w: 1120, h: 540, left: 80, right: 1100, top: 88, bottom: 448, labelY: 492, cropY: 478, zoneLabelX: 50, mineX: 1067 };
   function zonePos(watts, ftp) {   // continuous zone position 0..7
     const pct = watts / ftp * 100;
     for (let z = 1; z < ZONE_PCT.length; z++) {
@@ -2252,12 +2252,17 @@
     try { if (ftp) localStorage.setItem('rpzFtp', String(ftp)); } catch (e) {}
     const W = powerImg.naturalWidth, H = powerImg.naturalHeight;
     const strips = powerData && !powerFailed ? [showHr && !traceMissing.hr && 'hr', showCad && !traceMissing.cad && 'cad'].filter(Boolean) : [];
+    // With strips: Sourdough's graph is cut just under its time labels, the strips follow, and the numbers
+    // line goes at the very bottom, so one crop still removes every number.
     const stripH = Math.round(H * 0.24);
-    cv.width = W; cv.height = H + strips.length * stripH;
+    const crop = strips.length ? Math.round(GRAPH.cropY * H / GRAPH.h) : H;
+    const numbersH = strips.length ? Math.round(52 * H / GRAPH.h) : 0;
+    cv.width = W; cv.height = crop + strips.length * stripH + numbersH;
     const g = cv.getContext('2d');
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, cv.height);
-    g.drawImage(powerImg, 0, 0);
-    if (strips.length) drawStrips(g, W, H, stripH, strips);
+    g.drawImage(powerImg, 0, 0, W, crop, 0, 0, W, crop);
+    if (strips.length) drawStrips(g, W, H, crop, stripH, strips);
+    const numbersY = strips.length ? crop + strips.length * stripH + numbersH / 2 : GRAPH.labelY * H / GRAPH.h;
     const ready = on => { $('powerCopy').disabled = !on; if ($('powerShare')) $('powerShare').disabled = !on; };
     cv.classList.remove('hidden');
     if (!showMine || powerFailed) {   // Sourdough's graph on its own
@@ -2296,10 +2301,10 @@
     }
     // Bottom line: the absolute numbers (crop it off to share without them). No FTP anywhere.
     const parts = ['Power: ' + st.avg + 'W', 'NP: ' + st.np + 'W', 'Output: ' + st.kj + 'kJ'];
-    if (powerData.cadence) parts.push('RPM: ' + powerData.cadence);
-    if (powerData.hr) parts.push('HR: ' + powerData.hr);
+    if (powerData.cadence && !strips.includes('cad')) parts.push('RPM: ' + powerData.cadence);   // a strip shows its own average
+    if (powerData.hr && !strips.includes('hr')) parts.push('HR: ' + powerData.hr);
     g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = font(700, 17); g.fillStyle = '#1e293b';
-    g.fillText(parts.join('    '), x0, GRAPH.labelY * sy);
+    g.fillText(parts.join('    '), x0, numbersY);
     powerStatus('');
     ready(true);
   }
@@ -2307,14 +2312,14 @@
   // Peloton's heart-rate zones as a % of max: Z1 < 65, Z2 65-75, Z3 75-85, Z4 85-95, Z5 95+.
   const HR_ZONES = [0, 65, 75, 85, 95];
   const HR_ZONE_COLORS = ['#dbeafe', '#dcfce7', '#fef9c3', '#ffedd5', '#fee2e2'];
-  function drawStrips(g, W, H, stripH, strips) {
+  function drawStrips(g, W, H, top0, stripH, strips) {
     const secs = powerClass.len * 60, sx = W / GRAPH.w, sy = H / GRAPH.h;
     const x0 = GRAPH.left * sx, x1 = GRAPH.right * sx;
     const font = (weight, px) => weight + ' ' + Math.round(px * sy) + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
     const maxHr = Number(($('powerMaxHr') || {}).value) || 0;
     try { if (maxHr) localStorage.setItem('rpzMaxHr', String(maxHr)); } catch (e) {}
     strips.forEach((k, i) => {
-      const top = H + i * stripH, pad = Math.round(stripH * 0.12), yT = top + pad, yB = top + stripH - pad;
+      const top = top0 + i * stripH, pad = Math.round(stripH * 0.12), yT = top + pad, yB = top + stripH - pad;
       const raw = (k === 'hr' ? powerData.heartrate : powerData.cadences).slice(0, secs);
       const vals = smooth(raw, 5), seen = raw.filter(v => v > 0);
       const avg = seen.length ? Math.round(seen.reduce((a, b) => a + b, 0) / seen.length) : 0;
