@@ -10,5 +10,17 @@ If the change alters **what is stored or who can see it** (new data kept, new ri
 something, a new outside service), update **privacy.html** too, including its "last updated" date, and the
 short summary in help.html's "Your data and privacy" topic.
 
+## What's new
+
+Help's first topic, **What's new** (`id="h-new"`), has one collapsible entry per day, newest first:
+`<details class="wn" name="whatsnew">` with a summary like `Sun, Nov 29` and a short bulleted list. Only the
+newest entry carries the `open` attribute (the app opens it by default and keeps one date open at a time).
+
+For any rider-facing change, add a bullet under today's date in the rider's own words: what they can now do
+or what moved, not how it was built. Start a new dated entry at the top if today has none, and move `open`
+to it. Leave out changes riders can't see (back-end work, tests, debug tools, prototypes behind a URL switch).
+A fix riders would notice ("Syncing no longer…") counts. Data additions riders benefit from (a new class in a
+challenge) count too, even though they're made in the worker repo.
+
 Before committing, check the diff: if index.html changed and help.html didn't, say why in the commit message
 (for example "no rider-facing change" or "prototype only, behind ?look=sr").

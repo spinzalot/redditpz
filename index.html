@@ -170,6 +170,9 @@
     #helpBody .hb { padding:0 16px 12px; }
     #helpBody .hb p, #helpBody .hb li { font-size:15px; margin:6px 0; line-height:1.5; }
     #helpBody .hb ul { padding-left:20px; margin:6px 0; }
+    #helpBody details.wn { border:0; border-top:1px solid var(--line); border-radius:0; margin:0; background:none; }
+    #helpBody details.wn > summary { padding:10px 0; font-weight:600; font-size:15px; }
+    #helpBody details.wn ul { margin:0 0 8px; }
     /* Settings */
     /* Help / Settings / Sync title bar: pinned under the app header so ✕ is always in reach. */
     .setHead { display:flex; align-items:center; justify-content:space-between; margin:0 -16px 8px; padding:8px 16px;
@@ -948,7 +951,8 @@
       const d = new DOMParser().parseFromString(t, 'text/html'), c = d.getElementById('helpContent');
       $('helpBody').innerHTML = c ? c.innerHTML : '<p class="muted">Help is unavailable right now.</p>';
       $('helpBody').querySelectorAll('details').forEach(x => x.addEventListener('toggle', () => {
-        if (x.open) $('helpBody').querySelectorAll('details[open]').forEach(o => { if (o !== x) o.open = false; });
+        // One open at a time among siblings: topics close each other, and so do What's new dates.
+        if (x.open) [...x.parentElement.children].forEach(o => { if (o !== x && o.tagName === 'DETAILS') o.open = false; });
       }));
     }).catch(() => { helpLoaded = null; $('helpBody').innerHTML = '<p class="muted">Couldn\'t load help. Check your connection and try again.</p>'; }));
   }
@@ -957,7 +961,9 @@
     if (currentTab !== 'Help') helpFrom = currentTab || 'Progress';
     showTabPlain('Help');
     await loadHelp();
-    $('helpBody').querySelectorAll('details').forEach(d => { d.open = !!section && d.id === 'h-' + section; });
+    $('helpBody').querySelectorAll('#helpBody > details').forEach(d => { d.open = !!section && d.id === 'h-' + section; });
+    const wn = $('helpBody').querySelectorAll('details.wn');   // What's new: newest date open
+    wn.forEach((d, i) => { d.open = i === 0; });
     const t = section && $('h-' + section);
     if (t) t.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0);
   }

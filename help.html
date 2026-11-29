@@ -13,6 +13,8 @@
   .hb { padding:0 16px 12px; }
   .hb p, .hb li { font-size:15px; margin:6px 0; }
   .hb ul { padding-left:20px; margin:6px 0; }
+  details.wn { border:0; border-top:1px solid #e5e5ea; border-radius:0; margin:0; }
+  details.wn > summary { padding:10px 0; font-weight:600; font-size:15px; }
 </style>
 </head>
 <body>
@@ -20,6 +22,78 @@
 <h1 id="helpTitle">Help</h1>
 <!-- The app loads everything inside #helpContent into its Help screen. Each section's id is what the ? icons open. -->
 <div id="helpContent">
+
+<details id="h-new"><summary>What's new</summary><div class="hb">
+<details class="wn" name="whatsnew" open><summary>Sun, Nov 29</summary><ul>
+  <li>Settings has an <b>Admin</b> section for app admins: who has connected Strava or signed in with Discord or Google, with search and join dates.</li>
+  <li>The privacy page now says what admins can see (usernames and sign-in types, never your Strava data).</li>
+  <li>This <b>What's new</b> list.</li>
+</ul></details>
+<details class="wn" name="whatsnew"><summary>Sat, Nov 28</summary><ul>
+  <li>Ride graphs: <b>❤️ HR</b> and <b>🌀 RPM</b> strips under the graph. Enter your Max HR to shade the five heart-rate zones.</li>
+  <li><b>Stats</b> switch hides your power, NP, output and averages, so you can share a clean graph.</li>
+  <li>Graph controls tidied into one row: ⚡ Pwr · ❤️ HR · 🌀 RPM · Watts · Stats, with FTP and Max under them.</li>
+  <li>Charlotte's 20 min Power Zone Max Ride (aired Nov 27) added to Charlotte's PZ Cleaners.</li>
+</ul></details>
+<details class="wn" name="whatsnew"><summary>Wed, Nov 25</summary><ul>
+  <li>Help and Settings keep their title bar and ✕ in view as you scroll.</li>
+</ul></details>
+<details class="wn" name="whatsnew"><summary>Tue, Nov 24</summary><ul>
+  <li><b>Settings ⚙</b> is its own screen, with collapsible sections that summarize what's set. Show retired classes and Show Peloton program rides moved there.</li>
+  <li><b>↻</b>: tap to sync; long-press (or right-click) for the sync options. The Sync tab is gone.</li>
+  <li>Buddies moved onto Progress: a 👥 switch on the tiles, buddy counts, names in class lists and a Buddy button. The tabs are gone.</li>
+  <li>Tap a row, column or corner header to list that whole group, in schedule order for programs.</li>
+  <li>Library lists say how you're doing, like "21 ✓ · 9 left!"</li>
+  <li><b>Saturday ride</b> card for the program's group ride, with In / Maybe / Out.</li>
+  <li><b>Help</b> screen with ? buttons that open the right topic, including the iPhone one-tap download shortcut.</li>
+  <li>Official Connect with Strava button, a View on Strava link, and a privacy page.</li>
+</ul></details>
+<details class="wn" name="whatsnew"><summary>Mon, Nov 23</summary><ul>
+  <li><b>Sign in with Discord or Google</b>, and stay signed in for 90 days.</li>
+  <li>The header shows whether you're signed in, and holds the challenge picker, ⚙ and ↻. On Chrome, ↻ remembers your workouts file and syncs in a tap.</li>
+  <li>One <b>Graph</b> button: with Strava, it opens the graph with your power drawn; Watts labels the zone boundaries.</li>
+  <li><b>Ride notes</b> on classes.</li>
+  <li>Class lists show when you rode each class, sorted by Ridden or Aired.</li>
+  <li>Side-by-side layout on phones held sideways.</li>
+  <li>A class you've ridden more than once shows your latest ride.</li>
+</ul></details>
+<details class="wn" name="whatsnew"><summary>Sun, Nov 22</summary><ul>
+  <li>The app moved to a faster back end (Cloudflare).</li>
+  <li>Tablets and computers get a side-by-side layout: calendar on the left, the class and its graph on the right.</li>
+</ul></details>
+<details class="wn" name="whatsnew"><summary>Sat, Nov 21</summary><ul>
+  <li>Classes you rode outside a challenge's dates show as ↺ (pale green) without counting.</li>
+  <li><b>Zones</b> switch adds each class's time in zone along the bottom of tiles.</li>
+  <li>🧠 spinzalot's mind tricks on classes that have one.</li>
+</ul></details>
+<details class="wn" name="whatsnew"><summary>Fri, Nov 20</summary><ul>
+  <li>Program grid became calendar tiles with dates.</li>
+  <li>The title shows done / total and your percent.</li>
+  <li>Twin classes (same title and air time): pick which ride to graph.</li>
+</ul></details>
+<details class="wn" name="whatsnew"><summary>Wed, Nov 18</summary><ul>
+  <li><b>Connect Strava</b> to see your power over the class graph, with TSS, time in zone, NP and output.</li>
+  <li>Choose which challenges appear in the picker.</li>
+  <li>Program week labels show their dates.</li>
+</ul></details>
+<details class="wn" name="whatsnew"><summary>Tue, Nov 17</summary><ul>
+  <li>Program challenges as a week × day grid with check marks; tap a day to see its class.</li>
+  <li>Long-press a day to mark it done by hand (gray check).</li>
+  <li>Friends list, and who can see you as a buddy.</li>
+  <li>Class buttons: Buddy, Peloton, Timer and Graph.</li>
+  <li>Library columns run easiest to hardest (PZR, PZE, PZ, …).</li>
+  <li>Much faster start-up.</li>
+</ul></details>
+<details class="wn" name="whatsnew"><summary>Mon, Nov 16</summary><ul>
+  <li>Riding with: pick several buddies and see the classes you all still need.</li>
+  <li>Add your Discord user ID so buddy posts really ping you.</li>
+  <li>One challenge picker for everything, and your choices are remembered.</li>
+  <li>Syncing trims the workouts file on your phone first, so it's quicker.</li>
+</ul></details>
+<details class="wn" name="whatsnew"><summary>Sun, Nov 15</summary><ul>
+  <li>First beta: challenge progress, tap a ride graph to zoom, Home Screen icon, and the Buddies tab with Copy for Discord.</li>
+</ul></details>
+</div></details>
 
 <details id="h-start"><summary>Getting started</summary><div class="hb">
   <p><b>Sign in</b> with Discord or Google. Either works, and you can add the other later in Settings ⚙ › Account.</p>
@@ -176,7 +250,7 @@
   function openFromHash() {
     const k = decodeURIComponent(location.hash.slice(1)); if (!k) return;
     const d = document.getElementById(k.indexOf('h-') === 0 ? k : 'h-' + k); if (!d) return;
-    document.querySelectorAll('details[open]').forEach(x => { if (x !== d) x.open = false; });
+    document.querySelectorAll('#helpContent > details[open]').forEach(x => { if (x !== d) x.open = false; });
     d.open = true; d.scrollIntoView({ block: 'start' });
   }
   openFromHash(); window.addEventListener('hashchange', openFromHash);
