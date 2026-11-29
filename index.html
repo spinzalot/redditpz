@@ -185,7 +185,7 @@
     .setSum { color:var(--muted); font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; }
     .setBody { padding:0 16px 14px; }
     .card.set { margin:0 0 8px; }
-    .card.set button:not(.sbtn):not(.stravaBtn) { font-size:13px; padding:5px 12px; }
+    .card.set button:not(.sbtn):not(.stravaBtn):not(.admTabs button) { font-size:13px; padding:5px 12px; }
     .card.set .list .item { padding:6px 0; }
     .card.set .toggle { margin:4px 0; }
     .card.set .toggle label { margin:0; }
@@ -278,13 +278,14 @@
     @media (max-width: 380px) { .btnrow button, .btnrow .btn { padding:7px 6px; font-size:13px; } }
     .chips { display:flex; flex-wrap:wrap; gap:8px; }
     .chips button { font-size:14px; padding:6px 12px; border-radius:16px; }
-    .admTabs { display:grid; grid-template-columns:repeat(4,1fr) 36px; gap:5px; }
-    .admTabs button { padding:6px 0 5px; font-size:clamp(11.5px, 3.6vw, 14px); letter-spacing:-.1px; border-radius:10px; border:1.5px solid var(--c, var(--line)); color:var(--c, var(--ink)); background:#fff; line-height:1.15; min-width:0; }
-    .admTabs button small { display:block; font-size:11px; font-weight:600; margin-top:2px; }
-    .admTabs button.on { background:var(--c); color:#fff; }
-    .admTabs button:disabled { opacity:.4; }
-    .admTabs .admCal { --c:var(--muted); font-size:17px; padding:0; }
-    .admTabs .admCal.on { background:var(--ink); border-color:var(--ink); }
+    .admTabs { display:grid; grid-template-columns:repeat(4,1fr) 44px; gap:6px; }
+    .admTabs > div { display:flex; flex-direction:column; align-items:stretch; min-width:0; }
+    .admTabs button { height:34px; padding:0; font-size:clamp(11px, 3.5vw, 14px); font-weight:600; letter-spacing:-.2px; border-radius:10px; border:0; background:var(--c); color:#fff; min-width:0; }
+    .admTabs button.on:not(.admCal) { outline:2.5px solid var(--ink); outline-offset:2px; }
+    .admTabs button:disabled { background:#f2f2f4; color:#9a9aa0; border:1.5px dashed #b8b8be; }
+    .admTabs small { text-align:center; font-size:12px; font-weight:600; color:var(--ink); margin-top:5px; white-space:nowrap; }
+    .admTabs .admCal { background:none; border:0; font-size:30px; line-height:34px; opacity:.4; }
+    .admTabs .admCal.on { opacity:1; }
     .chips .chip small { color:var(--muted); font-size:12px; margin-left:6px; }
     .chips .chip { font-size:14px; padding:6px 12px; border-radius:16px; border:1px solid var(--line, #ddd); }
     .chips button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
@@ -540,11 +541,11 @@
         <summary><h3>Admin</h3><span class="setSum">Admins only</span></summary>
         <div class="setBody">
         <div class="admTabs" id="admTabs">
-          <button type="button" data-l="strava" style="--c:#fc4c02" onclick="admPick('strava')">Strava<small id="admN_strava">–</small></button>
-          <button type="button" data-l="discord" style="--c:#5865f2" onclick="admPick('discord')">Discord<small id="admN_discord">–</small></button>
-          <button type="button" data-l="google" style="--c:#1a73e8" onclick="admPick('google')">Google<small id="admN_google">–</small></button>
-          <button type="button" data-l="reddit" style="--c:#ff4500" disabled title="Coming soon">Reddit<small id="admN_reddit">–</small></button>
-          <button type="button" id="admDates" class="admCal" onclick="admToggleDates()" title="Show dates" aria-label="Show dates">📅</button>
+          <div><button type="button" data-l="strava" style="--c:#fc4c02" onclick="admPick('strava')">Strava</button><small id="admN_strava">–</small></div>
+          <div><button type="button" data-l="discord" style="--c:#5865f2" onclick="admPick('discord')">Discord</button><small id="admN_discord">–</small></div>
+          <div><button type="button" data-l="google" style="--c:#1a73e8" onclick="admPick('google')">Google</button><small id="admN_google">–</small></div>
+          <div><button type="button" data-l="reddit" style="--c:#ff4500" disabled title="Coming soon">Reddit</button><small id="admN_reddit">Soon</small></div>
+          <div><button type="button" id="admDates" class="admCal" onclick="admToggleDates()" title="Show join dates" aria-label="Show join dates">📅</button><small>Joined</small></div>
         </div>
         <input id="admQ" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" placeholder="Search Peloton usernames" oninput="admSearch()" style="margin-top:8px">
         <div class="muted" id="admNote" style="font-size:12px;margin:6px 0 4px"></div>
@@ -1049,7 +1050,7 @@
       const d = await api('adminList', { list: admList, q: q });
       if (seq !== admSeq) return;   // a newer search is on its way
       admLast = d;
-      for (const k in d.counts) { const el = $('admN_' + k); if (el) el.textContent = d.counts[k].toLocaleString(); }
+      for (const k in d.counts) { const el = $('admN_' + k); if (el && k !== 'reddit') el.textContent = d.counts[k].toLocaleString(); }
       admRender();
     } catch (e) { $('admRows').innerHTML = '<span class="muted">' + esc(e.message || String(e)) + '</span>'; }
   }
