@@ -1043,17 +1043,18 @@
   try { admList = localStorage.getItem('rpzAdmList') || 'strava'; admDatesOn = localStorage.getItem('rpzAdmDates') === '1'; } catch (e) {}
   function loadAdmin() { admSyncTabs(); admFetch(); }
   function admPick(l) { admList = l; try { localStorage.setItem('rpzAdmList', l); } catch (e) {} admSyncTabs(); admFetch(); }
-  function admToggleDates() { admDatesOn = !admDatesOn; try { localStorage.setItem('rpzAdmDates', admDatesOn ? '1' : '0'); } catch (e) {} admSyncTabs(); admRender(); }
+  function admToggleDates() { admDatesOn = !admDatesOn; try { localStorage.setItem('rpzAdmDates', admDatesOn ? '1' : '0'); } catch (e) {} admSyncTabs(); admFetch(); }
   function admSearch() { clearTimeout(admTimer); admTimer = setTimeout(admFetch, 250); }
   function admSyncTabs() {
     document.querySelectorAll('#admTabs button[data-l]').forEach(b => b.classList.toggle('on', b.dataset.l === admList));
     $('admDates').classList.toggle('on', admDatesOn);
+    $('admDates').title = admDatesOn ? 'Hide join dates (sort A–Z)' : 'Show join dates (sort newest first)';
   }
   let admLast = null;
   async function admFetch() {
     const seq = ++admSeq, q = $('admQ').value.trim();
     try {
-      const d = await api('adminList', { list: admList, q: q });
+      const d = await api('adminList', { list: admList, q: q, sort: admDatesOn ? 'date' : 'name' });
       if (seq !== admSeq) return;   // a newer search is on its way
       admLast = d;
       for (const k in d.counts) { const el = $('admN_' + k); if (el && k !== 'reddit') el.textContent = d.counts[k].toLocaleString(); }
@@ -1063,8 +1064,9 @@
   function admRender() {
     const d = admLast; if (!d) return;
     const name = { strava: 'Strava', discord: 'Discord', google: 'Google', reddit: 'Reddit' }[d.list];
-    $('admNote').textContent = d.q ? (d.rows.length === 25 ? 'First 25 matches' : d.rows.length + ' match' + (d.rows.length === 1 ? '' : 'es'))
-                                   : (d.rows.length ? 'Newest ' + d.rows.length + ' on ' + name : '');
+    const order = d.sort === 'date' ? 'newest first' : 'A–Z';
+    $('admNote').textContent = d.q ? (d.rows.length === 25 ? 'First 25 matches, ' + order : d.rows.length + ' match' + (d.rows.length === 1 ? '' : 'es') + (d.rows.length > 1 ? ', ' + order : ''))
+                                   : (d.rows.length ? 'Newest ' + d.rows.length + ' on ' + name + (d.sort === 'date' ? '' : ', A–Z') : '');
     const day = iso => { if (!iso) return ''; const t = new Date(iso); return isNaN(t) ? '' : t.toLocaleDateString([], { month: 'short', day: 'numeric', year: t.getFullYear() === new Date().getFullYear() ? undefined : '2-digit' }); };
     $('admRows').innerHTML = d.rows.length
       ? d.rows.map(r => '<span class="chip">' + esc(r.username) + (admDatesOn && day(r.on) ? '<small>' + day(r.on) + '</small>' : '') + '</span>').join('')
