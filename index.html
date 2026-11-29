@@ -170,6 +170,14 @@
     #helpBody .hb { padding:0 16px 12px; }
     #helpBody .hb p, #helpBody .hb li { font-size:15px; margin:6px 0; line-height:1.5; }
     #helpBody .hb ul { padding-left:20px; margin:6px 0; }
+    .helpHead { flex-wrap:wrap; }
+    .helpSearch { flex-basis:100%; position:relative; margin-top:8px; }
+    .helpSearch input { padding-right:40px; }
+    .helpSearch button { position:absolute; right:4px; top:50%; transform:translateY(-50%); width:32px; height:32px; padding:0; border:0; background:none; color:var(--muted); font-size:15px; }
+    #helpBody .hsHide { display:none; }
+    #helpBody mark { background:#fff3a3; color:inherit; border-radius:3px; padding:0 1px; }
+    #helpBody .hsAll { font-size:13px; padding:4px 10px; margin:4px 0 2px; }
+    #helpNone { padding:8px 2px; }
     #helpBody details.wn { border:0; border-top:1px solid var(--line); border-radius:0; margin:0; background:none; }
     #helpBody details.wn > summary { padding:10px 0; font-weight:600; font-size:15px; }
     #helpBody details.wn ul { margin:0 0 8px; }
@@ -478,7 +486,9 @@
     </div>
 
     <div id="pHelp" class="hidden">
-      <div class="setHead"><h2>Help</h2><button type="button" class="setX" onclick="closeHelp()" aria-label="Close help">✕</button></div>
+      <div class="setHead helpHead"><h2>Help</h2><button type="button" class="setX" onclick="closeHelp()" aria-label="Close help">✕</button>
+        <div class="helpSearch"><input id="helpQ" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" placeholder="Search help" oninput="helpSearch()"><button type="button" id="helpQX" class="hidden" onclick="helpClear(true)" aria-label="Clear search">✕</button></div>
+      </div>
       <div id="helpBody"><p class="muted">Loading...</p></div>
     </div>
 
@@ -945,15 +955,80 @@
   // ----- Help -----
   // help.html holds the text (loaded the first time Help opens). ? buttons open it at one section;
   // the ? by the title opens it with everything collapsed. ✕ goes back to the screen you came from.
-  let helpFrom = 'Progress', helpLoaded = null;
+  let helpFrom = 'Progress', helpLoaded = null, helpHtml = '', helpTimer = 0;
+  function helpFill() {   // (re)draw Help from help.html's text, with the one-open-at-a-time behavior
+    $('helpBody').innerHTML = helpHtml;
+    $('helpBody').querySelectorAll('details').forEach(x => x.addEventListener('toggle', () => {
+      // One open at a time among siblings: topics close each other, and so do What's new dates. Not while searching.
+      if (x.open && !$('helpQ').value.trim()) [...x.parentElement.children].forEach(o => { if (o !== x && o.tagName === 'DETAILS') o.open = false; });
+    }));
+  }
+  // Search: topics that match every word stay (opened, words highlighted), others hide. Inside a topic only the
+  // matching lines show, with "Show whole topic"; a topic found only through its keywords shows whole.
+  function helpSearch() { clearTimeout(helpTimer); helpTimer = setTimeout(helpApply, 150); }
+  function helpClear(focus) {
+    $('helpQ').value = ''; helpApply();
+    if (focus) $('helpQ').focus();
+  }
+  function helpApply() {
+    const q = $('helpQ').value.trim().toLowerCase();
+    $('helpQX').classList.toggle('hidden', !q);
+    if (!helpHtml) return;
+    helpFill();
+    const top = [...$('helpBody').querySelectorAll('#helpBody > details')];
+    if (!q) {
+      top.forEach(d => { d.open = false; });
+      $('helpBody').querySelectorAll('details.wn').forEach((d, i) => { d.open = i === 0; });
+      return;
+    }
+    const norm = t => t.toLowerCase().replace(/[-‐–—_]/g, ' ');   // "long press" finds "long-press"
+    const terms = norm(q).split(/\s+/).filter(Boolean);
+    const has = (el, extra) => { const t = norm(el.textContent + ' ' + (extra || '')); return terms.every(w => t.includes(w)); };
+    let found = 0;
+    top.forEach(d => {
+      if (!has(d, d.dataset.k)) { d.classList.add('hsHide'); return; }
+      found++; d.open = true;
+      const hb = d.querySelector(':scope > .hb'); if (!hb) return;
+      const dates = [...hb.querySelectorAll(':scope > details.wn')];
+      if (dates.length) {   // What's new: keep the dates that match, open, with their matching lines
+        const hit = dates.filter(x => has(x));
+        if (hit.length) dates.forEach(x => { if (hit.includes(x)) { x.open = true; helpTrim(x, has); } else x.classList.add('hsHide'); });
+        return;
+      }
+      helpTrim(hb, has);
+    });
+    const wn = $('h-new'); if (wn) $('helpBody').appendChild(wn);   // how-to topics first, What's new after them
+    helpMark($('helpBody'), terms);
+    if (!found) $('helpBody').insertAdjacentHTML('afterbegin', '<p id="helpNone" class="muted">Nothing in Help matches "' + esc(q) +
+      '". Ask in the RedditPZ Discord.</p>');
+  }
+  function helpTrim(box, has) {   // show only the matching lines of a topic, if some (not all) match
+    const lines = [...new Set([...box.querySelectorAll('li')].concat([...box.querySelectorAll(':scope > p')]))];
+    const hit = lines.filter(el => has(el));
+    if (!hit.length || hit.length === lines.length) return;
+    lines.forEach(el => { if (!hit.includes(el)) el.classList.add('hsHide'); });
+    box.querySelectorAll('ul').forEach(ul => { if (![...ul.children].some(li => !li.classList.contains('hsHide'))) ul.classList.add('hsHide'); });
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'hsAll'; b.textContent = box.matches('details.wn') ? 'Show the whole day' : 'Show whole topic';
+    b.onclick = () => { box.querySelectorAll('.hsHide').forEach(x => x.classList.remove('hsHide')); b.remove(); };
+    box.appendChild(b);
+  }
+  function helpMark(root, terms) {   // highlight the search words in visible text
+    const re = new RegExp('(' + terms.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+    while (walk.nextNode()) { const n = walk.currentNode; if (n.nodeValue.trim() && !n.parentElement.closest('.hsHide, button')) nodes.push(n); }
+    nodes.forEach(n => {
+      if (!re.test(n.nodeValue)) return; re.lastIndex = 0;
+      const span = document.createElement('span');
+      span.innerHTML = esc(n.nodeValue).replace(re, '<mark>$1</mark>');
+      n.replaceWith(...span.childNodes);
+    });
+  }
   function loadHelp() {
     return helpLoaded || (helpLoaded = fetch('help.html').then(r => r.text()).then(t => {
       const d = new DOMParser().parseFromString(t, 'text/html'), c = d.getElementById('helpContent');
-      $('helpBody').innerHTML = c ? c.innerHTML : '<p class="muted">Help is unavailable right now.</p>';
-      $('helpBody').querySelectorAll('details').forEach(x => x.addEventListener('toggle', () => {
-        // One open at a time among siblings: topics close each other, and so do What's new dates.
-        if (x.open) [...x.parentElement.children].forEach(o => { if (o !== x && o.tagName === 'DETAILS') o.open = false; });
-      }));
+      helpHtml = c ? c.innerHTML : '<p class="muted">Help is unavailable right now.</p>';
+      helpFill();
     }).catch(() => { helpLoaded = null; $('helpBody').innerHTML = '<p class="muted">Couldn\'t load help. Check your connection and try again.</p>'; }));
   }
   async function openHelp(section) {
@@ -961,7 +1036,9 @@
     if (currentTab !== 'Help') helpFrom = currentTab || 'Progress';
     showTabPlain('Help');
     await loadHelp();
+    if ($('helpQ').value) { $('helpQ').value = ''; helpApply(); }
     $('helpBody').querySelectorAll('#helpBody > details').forEach(d => { d.open = !!section && d.id === 'h-' + section; });
+    if (!section && matchMedia('(pointer:fine)').matches) $('helpQ').focus({ preventScroll: true });
     const wn = $('helpBody').querySelectorAll('details.wn');   // What's new: newest date open
     wn.forEach((d, i) => { d.open = i === 0; });
     const t = section && $('h-' + section);

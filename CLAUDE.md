@@ -6,6 +6,10 @@ Any change a rider can see or use (a new control, a renamed button, a moved sett
 updates **help.html in the same commit**. Find the topic it belongs in (the `id="h-…"` sections), and make
 sure any `?` button in index.html that opens that topic still lands on the right one.
 
+Each topic has a `data-k` list of hidden search keywords: the words a rider might type that the topic's text
+doesn't use (for example "cadence" for 🌀 RPM). When you add or rename a feature, add the words riders would
+search for to its topic's `data-k`. A new topic needs an `id="h-…"` and a `data-k`.
+
 If the change alters **what is stored or who can see it** (new data kept, new riders or admins who can see
 something, a new outside service), update **privacy.html** too, including its "last updated" date, and the
 short summary in help.html's "Your data and privacy" topic.

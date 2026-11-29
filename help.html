@@ -23,12 +23,13 @@
 <!-- The app loads everything inside #helpContent into its Help screen. Each section's id is what the ? icons open. -->
 <div id="helpContent">
 
-<details id="h-new"><summary>What's new</summary><div class="hb">
+<details id="h-new" data-k="new, changes, updates, release notes, latest, changelog"><summary>What's new</summary><div class="hb">
 <details class="wn" name="whatsnew" open><summary>Sun, Nov 29</summary><ul>
   <li>Settings has an <b>Admin</b> section for app admins: who has connected Strava or signed in with Discord or Google, with search and join dates.</li>
   <li>The privacy page now says what admins can see (usernames and sign-in types, never your Strava data).</li>
   <li>This <b>What's new</b> list.</li>
   <li>Admin lists sort newest first when 📅 dates are showing, and A–Z when they're hidden.</li>
+  <li><b>Search help:</b> type in the box at the top of Help. Matching topics open with your words highlighted, showing just the lines that match.</li>
 </ul></details>
 <details class="wn" name="whatsnew"><summary>Sat, Nov 28</summary><ul>
   <li>Ride graphs: <b>❤️ HR</b> and <b>🌀 RPM</b> strips under the graph. Enter your Max HR to shade the five heart-rate zones.</li>
@@ -96,13 +97,14 @@
 </ul></details>
 </div></details>
 
-<details id="h-start"><summary>Getting started</summary><div class="hb">
+<details id="h-start" data-k="begin, setup, sign up, signup, login, log in, account, username, first time, join, register"><summary>Getting started</summary><div class="hb">
   <p><b>Sign in</b> with Discord or Google. Either works, and you can add the other later in Settings ⚙ › Account.</p>
   <p><b>Join</b> with your Peloton username, exactly as it appears in Peloton. It's how buddies find you.</p>
   <p><b>Sync once</b> to load your rides: tap ↻ at the top, and the app walks you through downloading your workouts file from Peloton.</p>
+  <p><b>Looking for something?</b> Type in the search box at the top of Help.</p>
 </div></details>
 
-<details id="h-download"><summary>Downloading your workouts</summary><div class="hb">
+<details id="h-download" data-k="csv, file, export, workouts file, iphone, shortcut, chrome, downloads folder, members.onepeloton.com, get my rides"><summary>Downloading your workouts</summary><div class="hb">
   <p>The app reads the workouts file Peloton gives you. Download a fresh one whenever you want to sync new rides.</p>
   <ul>
     <li><b>Where:</b> on Peloton's website (members.onepeloton.com), go to your profile › <b>Workouts</b> › <b>Download Workouts</b>.</li>
@@ -124,7 +126,7 @@
   </ul>
 </div></details>
 
-<details id="h-sync"><summary>Syncing your rides</summary><div class="hb">
+<details id="h-sync" data-k="upload, import, refresh, update, reload, ↻, arrows, file, csv, missing rides, orange dot, full history"><summary>Syncing your rides</summary><div class="hb">
   <p>First download your workouts file from Peloton (see <b>Downloading your workouts</b>), then:</p>
   <ul>
     <li><b>Tap ↻</b> to sync. The app checks the newest ride in the file: if it's newer than your last sync, it syncs right away; if not, it says "Nothing new" and uploads nothing.</li>
@@ -136,7 +138,7 @@
   </ul>
 </div></details>
 
-<details id="h-challenges"><summary>Challenges</summary><div class="hb">
+<details id="h-challenges" data-k="program, library, picker, menu, choose, hide, dates, window, schedule, charlotte"><summary>Challenges</summary><div class="hb">
   <p>Pick a challenge from the menu at the top. Choose <b>Choose challenges…</b> to hide the ones you don't follow.</p>
   <ul>
     <li><b>Programs</b> (like Program 29) are a schedule: weeks down the side, days across.</li>
@@ -145,7 +147,7 @@
   </ul>
 </div></details>
 
-<details id="h-tiles"><summary>Reading the tiles</summary><div class="hb">
+<details id="h-tiles" data-k="grid, calendar, check, checkmark, ✓, gray check, mark done, manual, long press, right click, zones, score, header, row, column, corner"><summary>Reading the tiles</summary><div class="hb">
   <ul>
     <li><b>Program days:</b> ✓ ridden · gray ✓ marked done by you · ↺ ridden outside the window · a blue outline and blue date mark today.</li>
     <li><b>Library cells:</b> how many of that length and type you've done, out of how many there are.</li>
@@ -156,7 +158,7 @@
   </ul>
 </div></details>
 
-<details id="h-lists"><summary>Class lists</summary><div class="hb">
+<details id="h-lists" data-k="list, sort, order, aired, ridden, show done, show more, buttons, peloton app, timer, buddy post, graph button, stack"><summary>Class lists</summary><div class="hb">
   <ul>
     <li>The header counts what's done and what's left in that list.</li>
     <li><b>Show done</b> adds the classes you've finished.</li>
@@ -172,7 +174,7 @@
   </ul>
 </div></details>
 
-<details id="h-graphs"><summary>Ride graphs and Strava power</summary><div class="hb">
+<details id="h-graphs" data-k="graph, chart, power, watts, ftp, strava, heart rate, hr, max hr, zones, cadence, rpm, stats, np, output, tss, share, copy, overlay"><summary>Ride graphs and Strava power</summary><div class="hb">
   <p>Connect Strava in Settings ⚙ › Strava, then tap <b>Graph</b> on a class you've ridden.</p>
   <ul>
     <li><b>⚡ Pwr</b> draws your ride over the class's target zones. Set your <b>FTP</b> so the zones line up with you.</li>
@@ -185,7 +187,7 @@
   </ul>
 </div></details>
 
-<details id="h-notes"><summary>Ride notes</summary><div class="hb">
+<details id="h-notes" data-k="notes, tips, warning, info, recommendation, mind tricks, 🧠, ⚠️, ℹ️"><summary>Ride notes</summary><div class="hb">
   <ul>
     <li>⚠️ <b>Warning or data issue:</b> something about the class to know before you ride (always shown).</li>
     <li>ℹ️ <b>Info:</b> background about the class.</li>
@@ -194,7 +196,7 @@
   <p>In a class list, tap <b>📝 Notes</b> to open them. Turn Info or Recommendations off in Settings ⚙ › Ride notes.</p>
 </div></details>
 
-<details id="h-buddies"><summary>Buddies</summary><div class="hb">
+<details id="h-buddies" data-k="friends, ride with, group, discord, ping, mention, who can see me, visibility, privacy, 👥"><summary>Buddies</summary><div class="hb">
   <ul>
     <li>Tap <b>👥</b> beside your score to see who else still needs each class. It starts off on every visit.</li>
     <li><b>Tap names</b> to ride with them. <b>Friends only</b> limits it to your friends.</li>
@@ -205,7 +207,7 @@
   </ul>
 </div></details>
 
-<details id="h-saturday"><summary>Saturday ride</summary><div class="hb">
+<details id="h-saturday" data-k="group ride, saturday, weekend, countdown, start time, rsvp, in, maybe, out, 9:59, 10am, central, ride-buddies"><summary>Saturday ride</summary><div class="hb">
   <p>Every Saturday at <b>9:59 AM Central</b>, the group rides the current program's Saturday class together.</p>
   <ul>
     <li>The card at the top shows the class and a countdown in your own time zone, synced so everyone sees the same second. At start it says <b>Press play now!</b></li>
@@ -214,7 +216,7 @@
   </ul>
 </div></details>
 
-<details id="h-settings"><summary>Settings</summary><div class="hb">
+<details id="h-settings" data-k="gear, ⚙, preferences, options, retired, program rides, discord id, strava, sign out, admin"><summary>Settings</summary><div class="hb">
   <ul>
     <li><b>Classes:</b> include Peloton program rides, and retired classes you've done.</li>
     <li><b>Ride notes:</b> which kinds of notes to show.</li>
@@ -225,12 +227,12 @@
   </ul>
 </div></details>
 
-<details id="h-privacy"><summary>Your data and privacy</summary><div class="hb">
+<details id="h-privacy" data-k="privacy, data, stored, delete, remove, who sees, strava data, admins"><summary>Your data and privacy</summary><div class="hb">
   <p>The app keeps your sign-in, your Peloton username, your rides of challenge classes, and your choices in the app. It never stores your Strava rides, and only you see your Strava data. App admins can see which Peloton usernames have connected Strava and which sign-in services they use, but nothing from Strava itself. No ads, no analytics, nothing sold.</p>
   <p><a href="privacy.html" target="_blank" rel="noopener">Read the full privacy page</a></p>
 </div></details>
 
-<details id="h-trouble"><summary>Troubleshooting</summary><div class="hb">
+<details id="h-trouble" data-k="problem, error, not working, missing, didn't count, wrong file, nothing new, home screen, other device, help"><summary>Troubleshooting</summary><div class="hb">
   <ul>
     <li><b>A ride didn't count:</b> check it's inside the challenge's dates (↺ means it isn't), that you synced a freshly downloaded file, and that it's the same class. If the sync can't see it, long-press the program day to mark it done.</li>
     <li><b>"This file is named…"</b> means it isn't <i>yourname</i>_workouts.csv. Check it's your file, not a friend's.</li>
@@ -240,7 +242,7 @@
   </ul>
 </div></details>
 
-<details id="h-credits"><summary>Credits</summary><div class="hb">
+<details id="h-credits" data-k="sourdoughrides, sean, thanks, about"><summary>Credits</summary><div class="hb">
   <p>Ride profiles, zone data and the timer come from <a href="https://sourdoughrides.com" target="_blank" rel="noopener">sourdoughrides.com</a>. Built for the RedditPZ community. Not affiliated with Peloton or Strava.</p>
 </div></details>
 
