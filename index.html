@@ -278,6 +278,14 @@
     @media (max-width: 380px) { .btnrow button, .btnrow .btn { padding:7px 6px; font-size:13px; } }
     .chips { display:flex; flex-wrap:wrap; gap:8px; }
     .chips button { font-size:14px; padding:6px 12px; border-radius:16px; }
+    .admTabs { display:grid; grid-template-columns:repeat(4,1fr) 36px; gap:5px; }
+    .admTabs button { padding:6px 0 5px; font-size:clamp(11.5px, 3.6vw, 14px); letter-spacing:-.1px; border-radius:10px; border:1.5px solid var(--c, var(--line)); color:var(--c, var(--ink)); background:#fff; line-height:1.15; min-width:0; }
+    .admTabs button small { display:block; font-size:11px; font-weight:600; margin-top:2px; }
+    .admTabs button.on { background:var(--c); color:#fff; }
+    .admTabs button:disabled { opacity:.4; }
+    .admTabs .admCal { --c:var(--muted); font-size:17px; padding:0; }
+    .admTabs .admCal.on { background:var(--ink); border-color:var(--ink); }
+    .chips .chip small { color:var(--muted); font-size:12px; margin-left:6px; }
     .chips .chip { font-size:14px; padding:6px 12px; border-radius:16px; border:1px solid var(--line, #ddd); }
     .chips button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
     /* Buddies on Progress */
@@ -531,8 +539,16 @@
       <details class="card set hidden" name="settings" id="setAdmin" ontoggle="setToggled(this); if (this.open) loadAdmin()">
         <summary><h3>Admin</h3><span class="setSum">Admins only</span></summary>
         <div class="setBody">
-        <div class="setSub">Strava connected <span id="admCount"></span></div>
-        <div id="admStrava" class="chips"><span class="muted">Loading…</span></div>
+        <div class="admTabs" id="admTabs">
+          <button type="button" data-l="strava" style="--c:#fc4c02" onclick="admPick('strava')">Strava<small id="admN_strava">–</small></button>
+          <button type="button" data-l="discord" style="--c:#5865f2" onclick="admPick('discord')">Discord<small id="admN_discord">–</small></button>
+          <button type="button" data-l="google" style="--c:#1a73e8" onclick="admPick('google')">Google<small id="admN_google">–</small></button>
+          <button type="button" data-l="reddit" style="--c:#ff4500" disabled title="Coming soon">Reddit<small id="admN_reddit">–</small></button>
+          <button type="button" id="admDates" class="admCal" onclick="admToggleDates()" title="Show dates" aria-label="Show dates">📅</button>
+        </div>
+        <input id="admQ" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" placeholder="Search Peloton usernames" oninput="admSearch()" style="margin-top:8px">
+        <div class="muted" id="admNote" style="font-size:12px;margin:6px 0 4px"></div>
+        <div id="admRows" class="chips"><span class="muted">Loading…</span></div>
         </div>
       </details>
     </div>
@@ -1015,15 +1031,37 @@
     }, { passive: true });
   })();
   // Settings sections: one open at a time; each collapsed row says what's set inside it.
-  async function loadAdmin() {
-    const box = $('admStrava');
-    box.innerHTML = '<span class="muted">Loading…</span>';
+  // Admin: one list at a time (Strava, Discord, Google, Reddit); newest 10, or search any part of a username.
+  let admList = 'strava', admDatesOn = false, admTimer = 0, admSeq = 0;
+  try { admList = localStorage.getItem('rpzAdmList') || 'strava'; admDatesOn = localStorage.getItem('rpzAdmDates') === '1'; } catch (e) {}
+  function loadAdmin() { admSyncTabs(); admFetch(); }
+  function admPick(l) { admList = l; try { localStorage.setItem('rpzAdmList', l); } catch (e) {} admSyncTabs(); admFetch(); }
+  function admToggleDates() { admDatesOn = !admDatesOn; try { localStorage.setItem('rpzAdmDates', admDatesOn ? '1' : '0'); } catch (e) {} admSyncTabs(); admRender(); }
+  function admSearch() { clearTimeout(admTimer); admTimer = setTimeout(admFetch, 250); }
+  function admSyncTabs() {
+    document.querySelectorAll('#admTabs button[data-l]').forEach(b => b.classList.toggle('on', b.dataset.l === admList));
+    $('admDates').classList.toggle('on', admDatesOn);
+  }
+  let admLast = null;
+  async function admFetch() {
+    const seq = ++admSeq, q = $('admQ').value.trim();
     try {
-      const d = await api('adminStrava');
-      $('admCount').textContent = '(' + d.strava.length + ')';
-      box.innerHTML = d.strava.length ? d.strava.map(u => '<span class="chip">' + esc(u) + '</span>').join('')
-                                      : '<span class="muted">Nobody yet.</span>';
-    } catch (e) { box.innerHTML = '<span class="muted">' + esc(e.message || String(e)) + '</span>'; }
+      const d = await api('adminList', { list: admList, q: q });
+      if (seq !== admSeq) return;   // a newer search is on its way
+      admLast = d;
+      for (const k in d.counts) { const el = $('admN_' + k); if (el) el.textContent = d.counts[k].toLocaleString(); }
+      admRender();
+    } catch (e) { $('admRows').innerHTML = '<span class="muted">' + esc(e.message || String(e)) + '</span>'; }
+  }
+  function admRender() {
+    const d = admLast; if (!d) return;
+    const name = { strava: 'Strava', discord: 'Discord', google: 'Google', reddit: 'Reddit' }[d.list];
+    $('admNote').textContent = d.q ? (d.rows.length === 25 ? 'First 25 matches' : d.rows.length + ' match' + (d.rows.length === 1 ? '' : 'es'))
+                                   : (d.rows.length ? 'Newest ' + d.rows.length + ' on ' + name : '');
+    const day = iso => { if (!iso) return ''; const t = new Date(iso); return isNaN(t) ? '' : t.toLocaleDateString([], { month: 'short', day: 'numeric', year: t.getFullYear() === new Date().getFullYear() ? undefined : '2-digit' }); };
+    $('admRows').innerHTML = d.rows.length
+      ? d.rows.map(r => '<span class="chip">' + esc(r.username) + (admDatesOn && day(r.on) ? '<small>' + day(r.on) + '</small>' : '') + '</span>').join('')
+      : '<span class="muted">' + (d.q ? 'No matches.' : 'Nobody yet.') + '</span>';
   }
   function setToggled(d) {
     if (d.open) document.querySelectorAll('#pSettings > details[open]').forEach(o => { if (o !== d) o.open = false; });
