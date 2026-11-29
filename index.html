@@ -236,7 +236,7 @@
     .pwrX { position:absolute; top:8px; right:8px; width:30px; height:30px; padding:0; border-radius:50%; border:0;
             background:#f2f2f7; color:#636366; font-size:15px; line-height:30px; }
     .pwrTop { min-height:32px; display:flex; align-items:center; padding-right:40px; margin-bottom:8px; font-size:15px; }
-    .pwrCtl { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; margin-top:10px; align-items:stretch; }
+    .pwrCtl { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-top:10px; align-items:stretch; }
     .pwrCtl .tg { width:100%; margin:0; padding:9px 2px; font-size:14px; font-weight:600; border-radius:10px;
                   border:1px solid var(--line); background:#fff; color:var(--ink); white-space:nowrap; }
     .pwrCtl .tg.on { background:var(--ink); border-color:var(--ink); color:#fff; }
@@ -2301,13 +2301,12 @@
         : '<span>' + esc(when(times[0])) + '</span>') + '<button type="button" class="hq" onclick="event.stopPropagation(); event.preventDefault(); openHelp(\'graphs\')" aria-label="Help" title="Help">?</button></div>' +
       '<div id="powerMsg" class="muted pwrMsg">Getting your ride from Strava...</div>' +
       '<canvas id="powerCanvas" class="hidden"></canvas>' +
-      // Controls: three equal toggles, each with its setting underneath (Watts and Numbers under RPM).
+      // Controls: four equal toggles; FTP under Pwr and Max under HR.
       '<div class="pwrCtl">' +
         '<button type="button" id="chipPower" class="tg on" onclick="toggleTrace(\'power\')">⚡ Pwr</button>' +
         '<button type="button" id="chipHr" class="tg" onclick="toggleTrace(\'hr\')">❤️ HR</button>' +
         '<button type="button" id="chipCad" class="tg" onclick="toggleTrace(\'cad\')">🌀 RPM</button>' +
-        '<button type="button" id="chipWatts" class="tg' + (showWatts ? ' on' : '') + '" onclick="setWatts(!showWatts)" title="Zone watts on the graph. They give away your FTP, so they\'re off unless you turn them on.">Watts</button>' +
-        '<button type="button" id="chipNums" class="tg' + (showNums ? ' on' : '') + '" onclick="setNums(!showNums)" title="Power, NP, output and the HR / RPM averages. Turn off to share without them.">Stats</button>' +
+        '<button type="button" id="chipPriv" class="tg' + (isPrivate ? ' on' : '') + '" onclick="setPrivate(!isPrivate)" title="Private hides your power and heart-rate numbers (zone watts, power, NP, output, average HR), so a shared graph doesn\'t give away your FTP. Cadence, TSS and time in zone still show.">🔒 Private</button>' +
         '<label class="numIn" title="Your FTP, for the power zones"><input id="powerFtp" type="number" inputmode="numeric" min="50" max="600" value="' + (ftp || st.ftp || '') + '" oninput="drawPower()"><span>FTP</span></label>' +
         '<label class="numIn" id="maxHrBox" title="Your max heart rate, for Peloton\'s heart-rate zones (65 / 75 / 85 / 95% of max). Kept on this device only.">' +
           '<input id="powerMaxHr" type="number" inputmode="numeric" min="120" max="230" value="' + (maxHr || '') + '" oninput="drawPower()"><span>Max</span></label>' +
@@ -2381,14 +2380,14 @@
   // "Powered by Strava" (official artwork in strava/, from Strava's brand guidelines page) beside the link.
   const STRAVA_BADGE = '<img class="pwdStrava" src="strava/api_logo_pwrdBy_strava_horiz_orange.svg" alt="Powered by Strava" onerror="this.remove()">';
   // Zone watts on the graph: off by default because they give away FTP; what's on screen is what gets copied.
-  let showWatts = false; try { showWatts = localStorage.getItem('rpzWatts') === '1'; } catch (e) {}
+  // 🔒 Private (on unless the rider turns it off; remembered per device): no power or heart-rate numbers on the
+  // graph, so sharing it doesn't give away an FTP. Cadence, TSS and time in zone aren't private.
+  let isPrivate = true; try { isPrivate = localStorage.getItem('rpzPrivate') !== '0'; localStorage.removeItem('rpzWatts'); localStorage.removeItem('rpzNums'); } catch (e) {}
+  function setPrivate(on) { isPrivate = on; try { localStorage.setItem('rpzPrivate', on ? '1' : '0'); } catch (e) {} if ($('chipPriv')) $('chipPriv').classList.toggle('on', on); drawPower(); }
   // Numbers on the graph (Power / NP / Output line and the strip averages): on unless turned off; per device.
-  let showNums = true; try { showNums = localStorage.getItem('rpzNums') !== '0'; } catch (e) {}
-  function setNums(on) { showNums = on; try { localStorage.setItem('rpzNums', on ? '1' : '0'); } catch (e) {} if ($('chipNums')) $('chipNums').classList.toggle('on', on); drawPower(); }
-  function setWatts(on) { showWatts = on; try { localStorage.setItem('rpzWatts', on ? '1' : '0'); } catch (e) {} if ($('chipWatts')) $('chipWatts').classList.toggle('on', on); drawPower(); }
   /** The watts at each zone boundary, on small white tags just inside the graph's right edge. */
   function drawWatts(g, W, H, ftp) {
-    if (!showWatts || !(ftp >= 50)) return;
+    if (isPrivate || !(ftp >= 50)) return;
     const sx = W / GRAPH.w, sy = H / GRAPH.h, x = (GRAPH.right - 4) * sx;
     g.save(); g.font = '700 ' + Math.round(12 * sy) + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
     g.textAlign = 'right'; g.textBaseline = 'middle';
@@ -2411,8 +2410,8 @@
     // With strips: Sourdough's graph is cut just under its time labels, the strips follow, and the numbers
     // line goes at the very bottom, so one crop still removes every number.
     const stripH = Math.round(H * 0.24);
-    // Numbers off (with my power showing): no numbers line, and Sourdough's empty bottom band is trimmed too.
-    const numsOff = !showNums && showMine && powerData && !powerFailed;
+    // Private (with my power showing): no numbers line, and Sourdough's empty bottom band is trimmed too.
+    const numsOff = isPrivate && showMine && powerData && !powerFailed;
     const crop = strips.length || numsOff ? Math.round(GRAPH.cropY * H / GRAPH.h) : H;
     const numbersH = strips.length && !numsOff ? Math.round(52 * H / GRAPH.h) : 0;
     cv.width = W; cv.height = crop + strips.length * stripH + numbersH;
@@ -2462,7 +2461,7 @@
     if (powerData.cadence && !strips.includes('cad')) parts.push('RPM: ' + powerData.cadence);   // a strip shows its own average
     if (powerData.hr && !strips.includes('hr')) parts.push('HR: ' + powerData.hr);
     g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = font(700, 17); g.fillStyle = '#1e293b';
-    if (showNums) g.fillText(parts.join('    '), x0, numbersY);
+    if (!isPrivate) g.fillText(parts.join('    '), x0, numbersY);
     powerStatus('');
     ready(true);
   }
@@ -2511,7 +2510,7 @@
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillStyle = k === 'hr' ? '#b91c1c' : '#4f46e5';
       g.font = font(700, 15); g.fillText(k === 'hr' ? '❤ HR' : 'RPM', x0 / 2, top + stripH / 2 - 11 * sy);
-      if (showNums) { g.font = font(700, 19); g.fillText(String(avg), x0 / 2, top + stripH / 2 + 11 * sy); }
+      if (k === 'cad' || !isPrivate) { g.font = font(700, 19); g.fillText(String(avg), x0 / 2, top + stripH / 2 + 11 * sy); }   // HR average is private
       if (k === 'cad') {   // guide labels
         g.textAlign = 'right'; g.font = font(600, 12); g.fillStyle = '#94a3b8';
         [80, 90, 100].forEach(v => g.fillText(String(v), x1 - 3 * sx, yOf(v) - 6 * sy));
