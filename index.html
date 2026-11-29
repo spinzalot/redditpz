@@ -84,6 +84,8 @@
     .grid th, .grid td { border:1px solid var(--line); padding:8px 4px; text-align:center; }
     .grid th { background:#f2f2f5; font-weight:600; }
     .grid td.cell { cursor:pointer; }
+    .grid sup.rep { font-size:.62em; font-weight:700; margin-left:1px; vertical-align:super; line-height:0; }
+    sup.rep.amb, i.amb { font-style:italic; color:var(--muted); font-weight:500; }
     .grid td.cell.complete { background:#e8f5e9; color:var(--done); font-weight:600; }
     .grid td.cell.manual { background:#f0f0f3; color:#8e8e93; }
     .grid td.cell.other { background:#f4faf4; color:#43a047; }   /* ridden, but outside the count window */
@@ -1343,6 +1345,15 @@
   // Rides outside a challenge's count window are shown (↺) but not counted.
   const otherNote = p => p.other ? ' <span style="font-size:15px;font-weight:600;color:#43a047" title="Ridden outside this challenge\'s window">· ' +
     p.other + ' ↺</span>' : '';
+  // Repeat rides: the count shows from 2 up. Italic gray when ambiguous (another class shares the title and air time,
+  // so the workouts file can't tell which one each ride was).
+  function repSup(cs) {
+    const c = cs.length === 1 && cs[0];
+    return c && c.rides > 1 && (c.done || c.otherAt) ? '<sup class="rep' + (c.ambiguous ? ' amb' : '') + '">' + c.rides + '</sup>' : '';
+  }
+  function repText(c) {
+    return c.rides > 1 ? 'Ridden ' + c.rides + '×' + (c.ambiguous ? ' <i class="amb">(ambiguous)</i>' : '') : '';
+  }
   function otherLine(c) {
     const day = new Date(c.otherAt * 1000);
     const ymd = day.toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
@@ -1385,7 +1396,7 @@
         const key = 'w' + w + '|' + d;
         h += '<td class="cell' + (done ? (manual ? ' complete manual' : ' complete') : (other ? ' other' : '')) + (selCell === key ? ' sel' : inGroup(w, d) ? ' insel' : '') + (cn.today ? ' today' : '') +
              '" data-week="' + w + '" data-slot="' + esc(d) + '" onclick="pickSlot(' + w + ',\'' + esc(d) + '\')">' +
-             cn.html + (done ? '✓' : other ? '↺' : '<span class="muted" style="font-size:13px">' + cs.map(c => esc(shortLabel(c))).join(' ') + '</span>') +
+             cn.html + (done ? '✓' + repSup(cs) : other ? '↺' + repSup(cs) : '<span class="muted" style="font-size:13px">' + cs.map(c => esc(shortLabel(c))).join(' ') + '</span>') +
              noteIcon(cs) + budBadge(cs) +
              (buddyOn ? '' : zoneStrip(cs)) + '</td>';
       });
@@ -1439,7 +1450,7 @@
       const aired = new Date(c.air * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
       h += '<div class="item"><div class="title">' + (c.done ? (c.manual ? '<span class="muted">✓ </span>' : '<span class="done">✓ </span>') :
                                                          (c.otherAt ? '<span style="color:#43a047">↺ </span>' : '')) + esc(c.title) + '</div>' + zoneStrip([c]) +
-           '<div class="muted">' + (c.instructor ? esc(c.instructor) + ' · ' : '') + 'Aired ' + aired + (c.manual ? ' · marked done by you' : '') + '</div>' +
+           '<div class="muted">' + (c.instructor ? esc(c.instructor) + ' · ' : '') + 'Aired ' + aired + (c.manual ? ' · marked done by you' : '') + (repText(c) ? ' · ' + repText(c) : '') + '</div>' +
            (!c.done && c.otherAt ? '<div class="muted">' + esc(otherLine(c)) + '</div>' : '') + buddyLine(c) + notesBlock(c) +
            '<img loading="lazy" alt="Ride profile" src="' + PROFILE_IMG(c.id) + '" onerror="this.remove()"' +
            ' data-cap="' + esc(c.title + ' · ' + aired) + '" onclick="zoomImg(this)">' +
@@ -1584,7 +1595,8 @@
                                                          (c.otherAt ? '<span style="color:#43a047">↺ </span>' : '')) + esc(c.title) + '</div>' + zoneStrip([c]) +
            '<div class="muted">' + (where ? where(c) + ' · ' + (c.instructor ? esc(c.instructor) + ' · ' : '') : '') +
              (c.program ? 'Peloton program ride · released ' : 'Aired ') + aired + (c.retired ? ' · retired' : '') +
-             (c.done && c.rodeAt ? ' · Ridden ' + day(c.rodeAt) : (c.manual ? ' · marked done by you' : '')) + '</div>' +
+             (c.done && c.rodeAt ? ' · ' + (repText(c) ? repText(c) + ' · last ' : 'Ridden ') + day(c.rodeAt) :
+               (c.manual ? ' · marked done by you' : '') + (repText(c) ? ' · ' + repText(c) : '')) + '</div>' +
            (!c.done && c.otherAt ? '<div class="muted">' + esc(otherLine(c)) + '</div>' : '') + buddyLine(c) + notesBlock(c) +
            ('<img loading="lazy" alt="Ride profile" src="' + PROFILE_IMG(c.id) + '" onerror="this.remove()"' +
                           ' data-cap="' + esc(c.title + ' · ' + aired) + '" onclick="zoomImg(this)">') +

@@ -29,6 +29,7 @@
   <li>The privacy page now says what admins can see (usernames and sign-in types, never your Strava data).</li>
   <li>This <b>What's new</b> list.</li>
   <li>Admin lists sort newest first when 📅 dates are showing, and A–Z when they're hidden.</li>
+  <li>Program tiles show how many times you've ridden a class (✓<sup>3</sup>), and class lists say "Ridden 3×". A gray italic count is ambiguous: Peloton has another class with the same title and air time.</li>
   <li>Ride graphs: one <b>🔒 Private</b> switch replaces Watts and Stats. It's on to start, and hides your power and heart-rate numbers so you can share a graph without giving away your FTP.</li>
   <li><b>Search help:</b> type in the box at the top of Help. Matching topics open with your words highlighted, showing just the lines that match.</li>
 </ul></details>
@@ -148,9 +149,10 @@
   </ul>
 </div></details>
 
-<details id="h-tiles" data-k="grid, calendar, check, checkmark, ✓, gray check, mark done, manual, long press, right click, zones, score, header, row, column, corner"><summary>Reading the tiles</summary><div class="hb">
+<details id="h-tiles" data-k="grid, calendar, check, checkmark, ✓, gray check, mark done, manual, long press, right click, zones, score, header, row, column, corner, repeat, twice, times, number, superscript, ambiguous, gray italic, twin"><summary>Reading the tiles</summary><div class="hb">
   <ul>
     <li><b>Program days:</b> ✓ ridden · gray ✓ marked done by you · ↺ ridden outside the window · a blue outline and blue date mark today.</li>
+    <li><b>A small number by the mark</b> (✓<sup>3</sup>) is how many times you've ridden that class, counting rides outside the window too. In <i>gray italics</i> it's ambiguous: Peloton has another class with the same title and air time, and your workouts file can't tell them apart, so the count may include rides of the other one.</li>
     <li><b>Library cells:</b> how many of that length and type you've done, out of how many there are.</li>
     <li><b>Tap a tile</b> to list its classes. <b>Tap a header</b> to list a whole row, column or (top-left corner) everything.</li>
     <li><b>Long-press</b> (or right-click) a program day to mark it done by hand, for a ride the sync can't see. Do it again to undo.</li>
@@ -159,11 +161,12 @@
   </ul>
 </div></details>
 
-<details id="h-lists" data-k="list, sort, order, aired, ridden, show done, show more, buttons, peloton app, timer, buddy post, graph button, stack"><summary>Class lists</summary><div class="hb">
+<details id="h-lists" data-k="list, sort, order, aired, ridden, show done, show more, buttons, peloton app, timer, buddy post, graph button, stack, ridden times, repeat, ambiguous, twin"><summary>Class lists</summary><div class="hb">
   <ul>
     <li>The header counts what's done and what's left in that list.</li>
     <li><b>Show done</b> adds the classes you've finished.</li>
     <li><b>Sorting:</b> Aired (when Peloton released it) or Ridden (when you rode it); tap the lit one again to reverse. Program weeks and weekdays open in schedule order; tap the same header again to get it back. With Buddies on, <b>👥</b> puts the classes the most buddies need first.</li>
+    <li>Ridden more than once? The class says <b>Ridden 3× · last</b> and the date. "(ambiguous)" means Peloton has another class with the same title and air time, so the count may include it.</li>
     <li>Long lists show 25 at a time: tap <b>Show more</b>.</li>
   </ul>
   <p><b>Buttons on each class:</b></p>
