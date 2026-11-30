@@ -2277,6 +2277,14 @@
     }
     return 7;
   }
+  function median(arr, n) {   // centered running median: drops spikes and wobble but keeps a real step a step
+    const half = Math.floor(n / 2), out = new Array(arr.length);
+    for (let i = 0; i < arr.length; i++) {
+      const win = arr.slice(Math.max(0, i - half), i + half + 1).sort((a, b) => a - b);
+      out[i] = win[win.length >> 1];
+    }
+    return out;
+  }
   function smooth(arr, n) {   // centered moving average
     const out = new Array(arr.length); let sum = 0, q = [];
     const half = Math.floor(n / 2);
@@ -2448,7 +2456,7 @@
     if (!powerData) { drawWatts(g, W, H, ftp); powerStatus('Getting your ride from Strava...'); ready(true); return; }
     if (!(ftp >= 50)) { powerStatus('Enter your FTP to draw your power.'); ready(false); return; }
     const secs = powerClass.len * 60;
-    const w = smooth(powerData.watts.slice(0, secs), 15);
+    const w = smooth(median(powerData.watts.slice(0, secs), 7), 3);   // crisp steps, little jitter (was a 15 s average)
     const sx = W / GRAPH.w, sy = H / GRAPH.h;
     const x0 = GRAPH.left * sx, x1 = GRAPH.right * sx, yTop = GRAPH.top * sy, yBot = GRAPH.bottom * sy;
     const yOf = z => yBot - (yBot - yTop) * z / 7;   // zone position 0..7 -> y (band edges line up with Sourdough's)
