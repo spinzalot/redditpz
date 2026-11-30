@@ -2338,6 +2338,7 @@
         '<label class="numIn" title="Your FTP, for the power zones"><input id="powerFtp" type="number" inputmode="numeric" min="50" max="600" value="' + (ftp || st.ftp || '') + '" oninput="drawPower()"><span>FTP</span></label>' +
         '<label class="numIn" id="maxHrBox" title="Your max heart rate, for Peloton\'s heart-rate zones (65 / 75 / 85 / 95% of max). Kept on this device only.">' +
           '<input id="powerMaxHr" type="number" inputmode="numeric" min="120" max="230" value="' + (maxHr || '') + '" oninput="drawPower()"><span>Max</span></label>' +
+        '<button type="button" id="chipSmooth" class="tg' + (isSmooth ? ' on' : '') + '" onclick="setSmooth(!isSmooth)" title="Smooth the traces (sharp zone steps, no jitter). Off draws every second as recorded.">〰️ Smooth</button>' +
       '</div>' +
       '<div class="pwrStrava" id="powerStrava"></div>' +
       '<div class="row pwrBtns"><button class="primary" id="powerCopy" disabled onclick="sharePower(false)">Copy</button>' +
@@ -2411,6 +2412,10 @@
   // 🔒 Private (on unless the rider turns it off; remembered per device): no power or heart-rate numbers on the
   // graph, so sharing it doesn't give away an FTP. Cadence, TSS and time in zone aren't private.
   let isPrivate = true; try { isPrivate = localStorage.getItem('rpzPrivate') !== '0'; localStorage.removeItem('rpzWatts'); localStorage.removeItem('rpzNums'); } catch (e) {}
+  // Smooth (on unless turned off; remembered per device): power gets a 7 s median plus 3 s average, HR and cadence a
+  // 5 s average. Off draws the raw one-per-second data. Numbers (time in zone, TSS, NP) always use raw data.
+  let isSmooth = true; try { isSmooth = localStorage.getItem('rpzSmooth') !== '0'; } catch (e) {}
+  function setSmooth(on) { isSmooth = on; try { localStorage.setItem('rpzSmooth', on ? '1' : '0'); } catch (e) {} if ($('chipSmooth')) $('chipSmooth').classList.toggle('on', on); drawPower(); }
   function setPrivate(on) { isPrivate = on; try { localStorage.setItem('rpzPrivate', on ? '1' : '0'); } catch (e) {} if ($('chipPriv')) $('chipPriv').classList.toggle('on', on); drawPower(); }
   // Numbers on the graph (Power / NP / Output line and the strip averages): on unless turned off; per device.
   /** The watts at each zone boundary, on small white tags just inside the graph's right edge. */
@@ -2456,7 +2461,7 @@
     if (!powerData) { drawWatts(g, W, H, ftp); powerStatus('Getting your ride from Strava...'); ready(true); return; }
     if (!(ftp >= 50)) { powerStatus('Enter your FTP to draw your power.'); ready(false); return; }
     const secs = powerClass.len * 60;
-    const w = smooth(median(powerData.watts.slice(0, secs), 7), 3);   // crisp steps, little jitter (was a 15 s average)
+    const w = isSmooth ? smooth(median(powerData.watts.slice(0, secs), 7), 3) : powerData.watts.slice(0, secs);   // crisp steps, little jitter (was a 15 s average)
     const sx = W / GRAPH.w, sy = H / GRAPH.h;
     const x0 = GRAPH.left * sx, x1 = GRAPH.right * sx, yTop = GRAPH.top * sy, yBot = GRAPH.bottom * sy;
     const yOf = z => yBot - (yBot - yTop) * z / 7;   // zone position 0..7 -> y (band edges line up with Sourdough's)
@@ -2506,7 +2511,7 @@
     strips.forEach((k, i) => {
       const top = top0 + i * stripH, pad = Math.round(stripH * 0.12), yT = top + pad, yB = top + stripH - pad;
       const raw = (k === 'hr' ? powerData.heartrate : powerData.cadences).slice(0, secs);
-      const vals = smooth(raw, 5), seen = raw.filter(v => v > 0);
+      const vals = isSmooth ? smooth(raw, 5) : raw, seen = raw.filter(v => v > 0);
       const avg = seen.length ? Math.round(seen.reduce((a, b) => a + b, 0) / seen.length) : 0;
       let lo, hi;
       if (k === 'cad') { lo = 40; hi = 120; }
