@@ -250,6 +250,7 @@
     .numIn input::-webkit-inner-spin-button, .numIn input::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
     .numIn span { position:absolute; right:6px; bottom:5px; font-size:10px; color:var(--muted); pointer-events:none; }
     .numIn.off { opacity:.4; }
+    .pwrCtl .tg.dim { opacity:.4; }
     .pwrStrava { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; min-height:0; }
     .pwrStrava:empty { display:none; }
     .pwrStrava .pwdStrava { height:16px; }
@@ -2339,6 +2340,7 @@
         '<label class="numIn" id="maxHrBox" title="Your max heart rate, for Peloton\'s heart-rate zones (65 / 75 / 85 / 95% of max). Kept on this device only.">' +
           '<input id="powerMaxHr" type="number" inputmode="numeric" min="120" max="230" value="' + (maxHr || '') + '" oninput="drawPower()"><span>Max</span></label>' +
         '<button type="button" id="chipSmooth" class="tg' + (isSmooth ? ' on' : '') + '" onclick="setSmooth(!isSmooth)" title="Smooth the traces (sharp zone steps, no jitter). Off draws every second as recorded.">〰️ Smooth</button>' +
+        '<button type="button" id="chipTall" class="tg' + (isTall ? ' on' : '') + '" onclick="setTall(!isTall)" title="Make the heart-rate and cadence strips twice as tall.">↕ Tall</button>' +
       '</div>' +
       '<div class="pwrStrava" id="powerStrava"></div>' +
       '<div class="row pwrBtns"><button class="primary" id="powerCopy" disabled onclick="sharePower(false)">Copy</button>' +
@@ -2405,6 +2407,7 @@
     set('chipHr', showHr, traceMissing.hr, 'heart rate');
     set('chipCad', showCad, traceMissing.cad, 'cadence');
     if ($('maxHrBox')) $('maxHrBox').classList.toggle('off', !(showHr && !traceMissing.hr));   // dimmed while HR is off
+    if ($('chipTall')) $('chipTall').classList.toggle('dim', !((showHr && !traceMissing.hr) || (showCad && !traceMissing.cad)));   // no strips showing
   }
   // "Powered by Strava" (official artwork in strava/, from Strava's brand guidelines page) beside the link.
   const STRAVA_BADGE = '<img class="pwdStrava" src="strava/api_logo_pwrdBy_strava_horiz_orange.svg" alt="Powered by Strava" onerror="this.remove()">';
@@ -2415,6 +2418,8 @@
   // Smooth (on unless turned off; remembered per device): power gets a 7 s median plus 3 s average, HR and cadence a
   // 5 s average. Off draws the raw one-per-second data. Numbers (time in zone, TSS, NP) always use raw data.
   let isSmooth = true; try { isSmooth = localStorage.getItem('rpzSmooth') !== '0'; } catch (e) {}
+  let isTall = false; try { isTall = localStorage.getItem('rpzTall') === '1'; } catch (e) {}   // ↕ Tall: remembered per device
+  function setTall(on) { isTall = on; try { localStorage.setItem('rpzTall', on ? '1' : '0'); } catch (e) {} if ($('chipTall')) $('chipTall').classList.toggle('on', on); drawPower(); }
   function setSmooth(on) { isSmooth = on; try { localStorage.setItem('rpzSmooth', on ? '1' : '0'); } catch (e) {} if ($('chipSmooth')) $('chipSmooth').classList.toggle('on', on); drawPower(); }
   function setPrivate(on) { isPrivate = on; try { localStorage.setItem('rpzPrivate', on ? '1' : '0'); } catch (e) {} if ($('chipPriv')) $('chipPriv').classList.toggle('on', on); drawPower(); }
   // Numbers on the graph (Power / NP / Output line and the strip averages): on unless turned off; per device.
@@ -2442,7 +2447,7 @@
     const strips = powerData && !powerFailed ? [showHr && !traceMissing.hr && 'hr', showCad && !traceMissing.cad && 'cad'].filter(Boolean) : [];
     // With strips: Sourdough's graph is cut just under its time labels, the strips follow, and the numbers
     // line goes at the very bottom, so one crop still removes every number.
-    const stripH = Math.round(H * 0.24);
+    const stripH = Math.round(H * (isTall ? 0.48 : 0.24));   // ↕ Tall doubles the HR and RPM strips
     // Private (with my power showing): no numbers line, and Sourdough's empty bottom band is trimmed too.
     const numsOff = isPrivate && showMine && powerData && !powerFailed;
     const crop = strips.length || numsOff ? Math.round(GRAPH.cropY * H / GRAPH.h) : H;
