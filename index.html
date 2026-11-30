@@ -2264,7 +2264,9 @@
   }
 
   // Power zones as % of FTP: Z1 <55, Z2 55-75, Z3 76-90, Z4 91-105, Z5 106-120, Z6 121-150, Z7 >150.
-  const ZONE_PCT = [0, 55, 75, 90, 105, 120, 150, 200];
+  // Z7 has no top; for drawing, its band runs to 170% so Sourdough's mid-band Z7 target sits at 160%, where
+  // Peloton auto-resistance holds a Z7 effort (seen on a spinzalot ERG ride, Nov 30). Harder efforts flatten at the top.
+  const ZONE_PCT = [0, 55, 75, 90, 105, 120, 150, 170];
   // Sourdough's graph layout (1120 x 540): plot from x 80 to 1100 covers the whole class; zone bands are
   // 360/7 tall, Z7 starting at y 88 and Z1 ending at y 448. Kept as fractions so any image scale works.
   const GRAPH = { w: 1120, h: 540, left: 80, right: 1100, top: 88, bottom: 448, labelY: 492, cropY: 478, zoneLabelX: 50, mineX: 1067 };
