@@ -1179,25 +1179,29 @@
     const req = d => d.requests != null ? Number(d.requests) : Number(d.cf_requests) || 0;
     const rr = d => d.rows_read != null ? Number(d.rows_read) : Number(d.cf_rows_read) || 0;
     const rw = d => d.rows_written != null ? Number(d.rows_written) : Number(d.cf_rows_written) || 0;
-    const active = days.filter(d => req(d) > 0), nd = active.length || 1;
-    const sum = g => active.reduce((a, d) => a + g(d), 0);
-    const riderDays = active.reduce((a, d) => a + (Number(d.riders) || 0), 0);
-    const counted = active.filter(d => d.riders != null);
-    const perRD = g => riderDays ? counted.reduce((a, d) => a + g(d), 0) / riderDays : 0;
+    // Averages use whole days only: today (UTC) is still filling up.
+    const full = days.filter(d => d.day < u.today && req(d) > 0), nd = full.length || 1;
+    const sum = g => full.reduce((a, d) => a + g(d), 0);
+    const counted = full.filter(d => d.riders != null), riderDays = counted.reduce((a, d) => a + (Number(d.riders) || 0), 0);
+    const sinceTxt = u.since ? new Date(u.since + 'T12:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '';
     let h = '<div class="kpis">' +
+      '<div>Riders signed up<b>' + n(u.ridersTotal) + '</b></div>' +
+      '<div>Joined, last 30 days<b>' + n(u.joined30) + '</b></div>' +
+      '<div>Synced, last 30 days<b>' + n(u.synced30) + '</b></div>' +
+      '<div>Synced, last 7 days<b>' + n(u.synced7) + '</b></div>' +
       '<div>Requests / day<b>' + f1(sum(req) / nd) + '</b></div>' +
-      '<div>Active riders (30 days)<b>' + n(u.riders30) + '</b></div>' +
       '<div>Rows read / day<b>' + n(sum(rr) / nd) + '</b></div>' +
       '<div>Rows written / day<b>' + n(sum(rw) / nd) + '</b></div>' +
-      '<div>Riders / day<b>' + f1(counted.length ? riderDays / counted.length : 0) + '</b></div>' +
-      '<div>Rows read / rider-day<b>' + n(perRD(rr)) + '</b></div>' +
-      '</div>';
+      '<div>Rows read / request<b>' + n(sum(req) ? sum(rr) / sum(req) : 0) + '</b></div>' +
+      '<div>Riders using it / day' + (sinceTxt ? ' (since ' + esc(sinceTxt) + ')' : '') + '<b>' + (counted.length ? f1(riderDays / counted.length) : 'from tomorrow') + '</b></div>' +
+      '<div>Rows read / rider-day<b>' + (riderDays ? n(counted.reduce((a, d) => a + rr(d), 0) / riderDays) : '–') + '</b></div>' +
+      '</div><div class="muted" style="margin:-4px 0 8px">Per-day averages use the last ' + full.length + ' whole days (UTC); today is still filling up.</div>';
     const acts = u.actions || [];
     if (acts.length) h += '<div class="setSub">Per request, by feature (30 days)</div><div class="tw"><table><tr><th>Action</th><th>Requests</th><th>Rows read</th><th>Written</th><th>Trips</th><th>ms</th></tr>' +
       acts.map(a => { const q = Number(a.requests) || 1;
         return '<tr><td>' + esc(a.action) + '</td><td>' + n(a.requests) + '</td><td>' + f1(a.rows_read / q) + '</td><td>' + f1(a.rows_written / q) +
           '</td><td>' + f1(a.trips / q) + '</td><td>' + n(a.ms / q) + '</td></tr>'; }).join('') + '</table></div>';
-    h += '<div class="setSub">By day (gray: Cloudflare totals, before recording began)</div><div class="tw"><table><tr><th>Day (UTC)</th><th>Riders</th><th>Requests</th><th>Rows read</th><th>Written</th></tr>' +
+    h += '<div class="setSub">By day (gray: Cloudflare totals, before recording began' + (sinceTxt ? ' on ' + esc(sinceTxt) : '') + ')</div><div class="tw"><table><tr><th>Day (UTC)</th><th>Riders</th><th>Requests</th><th>Rows read</th><th>Written</th></tr>' +
       days.map(d => { const cf = d.requests == null;
         return '<tr><td>' + esc(String(d.day).slice(5)) + '</td><td>' + (d.riders != null ? n(d.riders) : '–') + '</td>' +
           [req(d), rr(d), rw(d)].map(v => '<td' + (cf ? ' class="cf"' : '') + '>' + n(v) + '</td>').join('') + '</tr>'; }).join('') +
