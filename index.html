@@ -637,7 +637,9 @@
   const cacheAt = { progress: {}, buddies: {} };
   const FRESH_MS = 30000;   // data younger than this isn't re-fetched
   function putCache(kind, id, data) { cache[kind][id] = data; cacheAt[kind][id] = Date.now(); }
-  const isFresh = (kind, id) => cache[kind][id] && Date.now() - (cacheAt[kind][id] || 0) < FRESH_MS;
+  // Buddies data is kept 5 minutes (the server caches it as long, so asking sooner reads nothing new); a sync,
+  // friend change or privacy change clears it at once. My own progress refreshes after 30 seconds.
+  const isFresh = (kind, id) => cache[kind][id] && Date.now() - (cacheAt[kind][id] || 0) < (kind === 'buddies' ? 300000 : FRESH_MS);
   // One request per (tab, challenge) at a time: callers asking while it's in flight share it.
   const inflight = {};
   function fetchData(kind, id) {
