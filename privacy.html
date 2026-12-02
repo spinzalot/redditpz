@@ -18,7 +18,7 @@
 <body>
 <main>
   <h1>Privacy</h1>
-  <p class="muted">RPZ Challenges · last updated December 1, 2026</p>
+  <p class="muted">RPZ Challenges · last updated December 2, 2026</p>
 
   <p>RPZ Challenges is a free, volunteer-run tracker for riders in the RedditPZ community. It is not made by,
   sponsored by or affiliated with Peloton, Strava, Discord or Reddit. This page says what it keeps, who can see it, and how to remove it.</p>
@@ -54,11 +54,14 @@
     <li><b>Your progress</b> is yours. In the buddy finder, other riders see your Peloton username and which classes you
       still need only if you allow it (Settings ⚙ › Buddies › Who can see me: Everyone, Friends or Just me).</li>
     <li><b>Group rides:</b> if you answer In or Maybe, other signed-in riders see your Peloton username on that ride.</li>
+    <li><b>Usage counts:</b> to keep running costs in check, the app counts requests per day for each feature and how many
+      riders used it each day. It notes which riders were active on a day (no ride data) and deletes those notes after 60 days;
+      admins see only the totals.</li>
     <li><b>App admins</b> (currently spinzalot and SourdoughBagels) can see which Peloton usernames have connected Strava and which sign-in services (Discord, Google) each rider uses, with the date each was added. They can't see your Strava name, activities or keys, or your email.</li>
   </ul>
 
   <h2>Where it lives</h2>
-  <p>The app runs on Cloudflare (Workers and the D1 database). Nothing is sold, and there are no ads or analytics.</p>
+  <p>The app runs on Cloudflare (Workers and the D1 database). Nothing is sold, and there are no ads or tracking: the only counts kept are the daily usage totals described above, for planning costs.</p>
 
   <h2>Removing your data</h2>
   <p>To have your account and everything above deleted, message <b>spinzalot</b> in the RedditPZ Discord.</p>

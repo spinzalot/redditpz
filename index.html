@@ -301,6 +301,15 @@
     .admTabs small { text-align:center; font-size:12px; font-weight:600; color:var(--ink); margin-top:5px; white-space:nowrap; }
     .admTabs .admCal { background:none; border:0; font-size:30px; line-height:34px; opacity:.4; }
     .admTabs .admCal.on { opacity:1; }
+    #admUsage { font-size:13px; margin-top:8px; }
+    #admUsage .kpis { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; margin:6px 0 10px; }
+    #admUsage .kpis div { background:#f4f4f5; border-radius:8px; padding:6px 8px; }
+    #admUsage .kpis b { display:block; font-size:16px; }
+    #admUsage .tw { overflow-x:auto; margin-bottom:10px; }
+    #admUsage table { border-collapse:collapse; width:100%; font-variant-numeric:tabular-nums; }
+    #admUsage th, #admUsage td { padding:3px 6px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
+    #admUsage th:first-child, #admUsage td:first-child { text-align:left; }
+    #admUsage td.cf { color:var(--muted); }
     .chips .chip small { color:var(--muted); font-size:12px; margin-left:6px; }
     .chips .chip { font-size:14px; padding:6px 12px; border-radius:16px; border:1px solid var(--line, #ddd); }
     .chips button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
@@ -578,6 +587,10 @@
         <input id="admQ" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" placeholder="Search Peloton usernames" oninput="admSearch()" style="margin-top:8px">
         <div class="muted" id="admNote" style="font-size:12px;margin:6px 0 4px"></div>
         <div id="admRows" class="chips"><span class="muted">Loading…</span></div>
+        <div class="setSub" style="margin-top:18px">Usage and D1 cost</div>
+        <div class="row" style="gap:8px"><button type="button" onclick="loadUsage()">Show usage</button>
+          <button type="button" onclick="loadUsage(true)" title="Fetch Cloudflare's own daily totals for the last 30 days (needs the CF_ANALYTICS_TOKEN secret)">Import from Cloudflare</button></div>
+        <div id="admUsage"></div>
         </div>
       </details>
     </div>
@@ -1152,6 +1165,44 @@
       for (const k in d.counts) { const el = $('admN_' + k); if (el && k !== 'reddit') el.textContent = d.counts[k].toLocaleString(); }
       admRender();
     } catch (e) { $('admRows').innerHTML = '<span class="muted">' + esc(e.message || String(e)) + '</span>'; }
+  }
+  // Usage and D1 cost (admins): our per-request tallies, plus Cloudflare's own daily totals when imported.
+  async function loadUsage(importCf) {
+    const box = $('admUsage'); box.innerHTML = '<span class="muted">' + (importCf ? 'Importing from Cloudflare…' : 'Loading…') + '</span>';
+    try { renderUsage(await api(importCf ? 'adminCfImport' : 'adminUsage', {})); }
+    catch (e) { box.innerHTML = '<span class="muted">' + esc(e.message || String(e)) + '</span>'; }
+  }
+  function renderUsage(u) {
+    const n = v => Math.round(Number(v) || 0).toLocaleString(), f1 = v => (Number(v) || 0).toLocaleString(undefined, { maximumFractionDigits: 1 });
+    const days = u.days || [];
+    // A day's totals: our tally when we have it, otherwise Cloudflare's (days before recording began).
+    const req = d => d.requests != null ? Number(d.requests) : Number(d.cf_requests) || 0;
+    const rr = d => d.rows_read != null ? Number(d.rows_read) : Number(d.cf_rows_read) || 0;
+    const rw = d => d.rows_written != null ? Number(d.rows_written) : Number(d.cf_rows_written) || 0;
+    const active = days.filter(d => req(d) > 0), nd = active.length || 1;
+    const sum = g => active.reduce((a, d) => a + g(d), 0);
+    const riderDays = active.reduce((a, d) => a + (Number(d.riders) || 0), 0);
+    const counted = active.filter(d => d.riders != null);
+    const perRD = g => riderDays ? counted.reduce((a, d) => a + g(d), 0) / riderDays : 0;
+    let h = '<div class="kpis">' +
+      '<div>Requests / day<b>' + f1(sum(req) / nd) + '</b></div>' +
+      '<div>Active riders (30 days)<b>' + n(u.riders30) + '</b></div>' +
+      '<div>Rows read / day<b>' + n(sum(rr) / nd) + '</b></div>' +
+      '<div>Rows written / day<b>' + n(sum(rw) / nd) + '</b></div>' +
+      '<div>Riders / day<b>' + f1(counted.length ? riderDays / counted.length : 0) + '</b></div>' +
+      '<div>Rows read / rider-day<b>' + n(perRD(rr)) + '</b></div>' +
+      '</div>';
+    const acts = u.actions || [];
+    if (acts.length) h += '<div class="setSub">Per request, by feature (30 days)</div><div class="tw"><table><tr><th>Action</th><th>Requests</th><th>Rows read</th><th>Written</th><th>Trips</th><th>ms</th></tr>' +
+      acts.map(a => { const q = Number(a.requests) || 1;
+        return '<tr><td>' + esc(a.action) + '</td><td>' + n(a.requests) + '</td><td>' + f1(a.rows_read / q) + '</td><td>' + f1(a.rows_written / q) +
+          '</td><td>' + f1(a.trips / q) + '</td><td>' + n(a.ms / q) + '</td></tr>'; }).join('') + '</table></div>';
+    h += '<div class="setSub">By day (gray: Cloudflare totals, before recording began)</div><div class="tw"><table><tr><th>Day (UTC)</th><th>Riders</th><th>Requests</th><th>Rows read</th><th>Written</th></tr>' +
+      days.map(d => { const cf = d.requests == null;
+        return '<tr><td>' + esc(String(d.day).slice(5)) + '</td><td>' + (d.riders != null ? n(d.riders) : '–') + '</td>' +
+          [req(d), rr(d), rw(d)].map(v => '<td' + (cf ? ' class="cf"' : '') + '>' + n(v) + '</td>').join('') + '</tr>'; }).join('') +
+      '</table></div>' + (u.cfUpdated ? '<div class="muted">Cloudflare totals imported ' + esc(new Date(u.cfUpdated).toLocaleString()) + '</div>' : '');
+    $('admUsage').innerHTML = h;
   }
   function admRender() {
     const d = admLast; if (!d) return;
