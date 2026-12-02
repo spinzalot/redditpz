@@ -362,6 +362,16 @@
     #chooseBox .sheet { background:#fff; width:100%; max-width:480px; border-radius:16px 16px 0 0; padding:16px 16px 24px; max-height:85vh; overflow:auto; }
     #chooseBox label.ch { display:flex; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); margin:0; font-weight:normal; }
     #chooseBox label.ch input { width:20px; height:20px; }
+    .recentBtn { display:flex; align-items:center; gap:8px; width:100%; margin:0 0 12px; padding:11px 14px; background:#fff;
+                 border:1.5px solid #0d9488; border-radius:12px; color:#0f766e; font-size:15px; text-align:left; }
+    .recentBtn span { margin-left:auto; font-size:13px; color:var(--muted); }
+    #recentBox { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:40; display:flex; align-items:flex-end; justify-content:center; }
+    #recentBox .sheet { background:#fff; width:100%; max-width:520px; border-radius:16px 16px 0 0; padding:16px 16px 24px; max-height:85vh; overflow:auto; }
+    .rr { display:block; width:100%; text-align:left; background:none; border:0; border-top:1px solid var(--line); border-radius:0; padding:10px 2px; margin:0; }
+    .rr b { display:block; font-size:15px; color:var(--ink); }
+    .rr small { font-size:13px; color:var(--muted); }
+    .rr .tgt { color:#0f766e; }
+    .rr.faded b, .rr.faded small { color:#a1a1aa; }
     #whenBox { position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:40; display:flex; align-items:flex-end; justify-content:center; }
     #whenBox .sheet { background:#fff; width:100%; max-width:480px; border-radius:16px 16px 0 0; padding:16px 16px 24px; }
     .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ink); color:#fff;
@@ -451,6 +461,7 @@
 
     <div id="pProgress">
       <div id="pLeft">
+      <button type="button" id="recentBtn" class="recentBtn hidden" onclick="openRecent()">📈 <b>Recent rides</b><span>graph any ride</span></button>
       <div class="card hidden" id="pRide"></div>
       <div class="card hidden" id="pSyncPrompt"></div>
       <div class="card hidden" id="pSynced"></div>
@@ -1159,6 +1170,7 @@
   function updateSetSummaries() {
     if (!me || !me.rider || !$('sumClasses')) return;
     $('setAdmin').classList.toggle('hidden', !me.admin);
+    $('recentBtn').classList.toggle('hidden', !(me.rider.strava && me.rider.strava.connected));
     $('sumClasses').textContent = 'Program rides ' + ($('pPrograms').checked ? 'on' : 'off') + ' · retired ' + ($('pRetired').checked ? 'on' : 'off');
     $('sumNotes').textContent = ['recommendation', 'info'].filter(t => noteTypes[t] !== false).map(t => NOTE_TYPES[t].icon).concat('⚠️').join(' ');
     const vis = { Everyone: 'everyone', Friends: 'friends', Nobody: 'just me' }[me.rider.visibility];
@@ -2303,6 +2315,142 @@
   }
   let powerData = null, powerImg = null, powerClass = null;
   function findClass(id) { return ((progress && progress.classes) || []).find(c => c.id === id); }
+  // ----- Recent rides: graph any of my recent Strava rides, over Sourdough's target graph when the ride matches a
+  // class I've synced, otherwise over plain zone bands drawn here. One Strava request for the list (10 a page).
+  let recentRides = [], recentPage = 0;
+  function closeRecent() { const b = $('recentBox'); if (b) b.remove(); }
+  async function openRecent() {
+    closeRecent();
+    const box = document.createElement('div'); box.id = 'recentBox'; box.onclick = closeRecent;
+    box.innerHTML = '<div class="sheet" onclick="event.stopPropagation()"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap">' +
+      '<h3 style="margin:0">Recent rides</h3><button type="button" class="pwrX" style="position:static" onclick="closeRecent()" aria-label="Close">✕</button></div>' +
+      '<div id="recentList"></div><div id="recentMore" class="muted" style="padding:10px 2px">Getting your rides from Strava...</div></div>';
+    document.body.appendChild(box);
+    recentRides = []; recentPage = 0;
+    moreRecent();
+  }
+  async function moreRecent() {
+    const more = $('recentMore'); if (!more) return;
+    more.textContent = 'Getting your rides from Strava...';
+    try {
+      const d = await api('recentRides', { page: recentPage + 1 });
+      recentPage++; recentRides = recentRides.concat(d.rides);
+      renderRecent(d.rides.length === 10);
+    } catch (e) { more.textContent = e.message || String(e); }
+  }
+  function renderRecent(hasMore) {
+    const list = $('recentList'); if (!list) return;
+    const when = t => { const d = new Date(t * 1000), today = new Date(), y = new Date(Date.now() - 864e5);
+      const day = d.toDateString() === today.toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday'
+        : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+      return day + ' ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
+    list.innerHTML = recentRides.map((r, i) => {
+      const what = (r.power ? '⚡' : '') + (r.hr ? '❤️' : '');
+      const tag = !r.power && !r.hr ? 'no power or heart rate' : r.classId ? '<span class="tgt">target graph</span>' : r.power ? 'zones only' : 'no power';
+      return '<button type="button" class="rr' + (r.power ? '' : ' faded') + '"' + (r.power || r.hr ? ' onclick="openActivity(' + i + ')"' : ' disabled') + '>' +
+        '<b>' + esc(r.name) + '</b><small>' + esc(when(r.start)) + ' · ' + mmss(r.secs) + (what ? ' · ' + what : '') + ' · ' + tag + '</small></button>';
+    }).join('') || '<p class="muted">No rides on Strava yet.</p>';
+    const more = $('recentMore');
+    more.innerHTML = hasMore ? '<button type="button" onclick="moreRecent()">Show older</button>' : '';
+  }
+  function openActivity(i) {
+    const r = recentRides[i]; if (!r) return;
+    const st = (me.rider && me.rider.strava) || {};
+    const len = r.lengthMin || Math.max(1, Math.ceil(r.secs / 60));
+    const c = { id: r.classId || '', title: r.classTitle || r.name, len: len, act: r };
+    closePower();
+    showMine = true; powerClass = c; powerData = null; powerImg = null; powerTimes = [];
+    let ftp = 0, maxHr = 0; try { ftp = Number(localStorage.getItem('rpzFtp')) || 0; maxHr = Number(localStorage.getItem('rpzMaxHr')) || 0; } catch (e) {}
+    const d = new Date(r.start * 1000);
+    const top = '<div class="pwrTop"><span>Ridden ' + esc(d.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).replace(/, (\d+:\d\d)/, ' · $1')) +
+      '</span>' +
+      '<button type="button" class="hq" onclick="event.stopPropagation(); event.preventDefault(); openHelp(\'recent\')" aria-label="Help" title="Help">?</button></div>';
+    const box = document.createElement('div'); box.id = 'powerBox';
+    box.innerHTML = powerSheetHtml(top, ftp || st.ftp || '', maxHr);
+    box.onclick = closePower;
+    document.body.appendChild(box);
+    syncChips();
+    if (r.classId) {
+      api('image', { id: r.classId }).then(png => {
+        if (powerClass !== c) return;
+        powerImg = new Image(); powerImg.onload = drawPower; powerImg.src = 'data:image/png;base64,' + png.png;
+      }).catch(() => { if (powerClass === c) zoneImage(c); });
+    } else zoneImage(c);
+    loadActivity(c);
+  }
+  async function loadActivity(c) {
+    const r = c.act;
+    powerFailed = ''; traceMissing = {};
+    powerStatus('Getting your ride from Strava...');
+    try {
+      const key = 'a' + r.id + '|' + c.len;
+      const data = powerCache.get(key) || await api('rideTraces', { id: r.id, lengthMin: c.len });
+      powerCache.set(key, data);
+      if (powerClass !== c) return;
+      const avg = a => { const v = a.filter(x => x > 0); return v.length ? Math.round(v.reduce((p, q) => p + q, 0) / v.length) : 0; };
+      powerData = Object.assign({}, data, { name: r.name, cadence: avg(data.cadences || []), hr: avg(data.heartrate || []) });
+      traceMissing = { power: !(data.watts && data.watts.length), hr: !(data.heartrate && data.heartrate.length), cad: !(data.cadences && data.cadences.length) };
+      if (traceMissing.power) showMine = false;
+      if (!$('powerFtp').value && data.ftp) $('powerFtp').value = data.ftp;
+      $('powerStrava').innerHTML = STRAVA_BADGE + '<a class="viewStrava" href="https://www.strava.com/activities/' + Number(r.id) +
+        '" target="_blank" rel="noopener">View on Strava</a>';
+    } catch (e) {
+      if (powerClass !== c) return;
+      powerFailed = 'Couldn\'t get this ride from Strava: ' + (e.message || String(e));
+      traceMissing = { power: true, hr: true, cad: true };
+    }
+    syncChips(); drawPower();
+  }
+  // Plain zone bands in Sourdough's layout (same coordinates as his graphs, so everything else draws on it unchanged).
+  const ZONE_FILL = ['#d9d7f7', '#bfe6f8', '#b8eedb', '#e3f1b6', '#fde9b0', '#f6d2b8', '#f6c2c8'];
+  const ZONE_BOX = ['#7f7cf0', '#35b6f2', '#16c99a', '#9acd1e', '#f5c022', '#e5863a', '#e2505a'];
+  function zoneImage(c) {
+    const k = 2, cv = document.createElement('canvas'); cv.width = GRAPH.w * k; cv.height = GRAPH.h * k;
+    const g = cv.getContext('2d'); g.scale(k, k);
+    const F = (w, px) => w + ' ' + px + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
+    g.fillStyle = '#fff'; g.fillRect(0, 0, GRAPH.w, GRAPH.h);
+    g.fillStyle = '#1e293b'; g.font = F(700, 24); g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    let t = c.title; while (t.length > 8 && g.measureText(t).width > 430) t = t.slice(0, -2);   // room for my name at top center
+    g.fillText(t === c.title ? t : t.trimEnd() + '…', 32, 42);
+    const d = new Date(c.act.start * 1000);
+    g.fillStyle = '#64748b'; g.font = F(500, 15);
+    g.fillText(d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + ' · no target graph', 32, 66);
+    const zh = (GRAPH.bottom - GRAPH.top) / 7, bx = 20;
+    for (let z = 0; z < 7; z++) {
+      const y = GRAPH.bottom - (z + 1) * zh;
+      g.fillStyle = ZONE_FILL[z]; g.fillRect(GRAPH.left, y, GRAPH.right - GRAPH.left, zh);
+      g.fillStyle = ZONE_BOX[z]; g.fillRect(bx, y, GRAPH.left - bx, zh);
+      g.fillStyle = [0, 1, 5, 6].includes(z) ? '#fff' : '#1e293b'; g.font = F(800, 16); g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText('Z' + (z + 1), (bx + GRAPH.left) / 2, y + zh * 0.62);
+      g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(GRAPH.left, y); g.lineTo(GRAPH.right, y); g.stroke();
+    }
+    g.fillStyle = '#475569'; g.font = F(500, 13); g.textAlign = 'center'; g.textBaseline = 'top';
+    const step = c.len <= 30 ? 5 : c.len <= 60 ? 10 : 15;
+    for (let m = 0; m <= c.len; m += step) g.fillText(String(m), GRAPH.left + (GRAPH.right - GRAPH.left) * m / c.len, GRAPH.bottom + 8);
+    powerImg = new Image(); powerImg.onload = drawPower; powerImg.src = cv.toDataURL('image/png');
+  }
+  function powerSheetHtml(topHtml, ftpVal, maxHr) {   // the graph popup: top line, graph, switches, Copy / Share
+    return '<div class="sheet pwr" onclick="event.stopPropagation()">' +
+      '<button type="button" class="pwrX" onclick="closePower()" aria-label="Close">✕</button>' +
+      topHtml +
+      '<div id="powerMsg" class="muted pwrMsg">Getting your ride from Strava...</div>' +
+      '<canvas id="powerCanvas" class="hidden"></canvas>' +
+      // Controls: four equal toggles; FTP under Pwr and Max under HR.
+      '<div class="pwrCtl">' +
+        '<button type="button" id="chipPower" class="tg on" onclick="toggleTrace(\'power\')">⚡ Pwr</button>' +
+        '<button type="button" id="chipHr" class="tg" onclick="toggleTrace(\'hr\')">❤️ HR</button>' +
+        '<button type="button" id="chipCad" class="tg" onclick="toggleTrace(\'cad\')">🌀 RPM</button>' +
+        '<button type="button" id="chipPriv" class="tg' + (isPrivate ? ' on' : '') + '" onclick="setPrivate(!isPrivate)" title="Private hides your power and heart-rate numbers (zone watts, power, NP, output, average HR), so a shared graph doesn\'t give away your FTP. Cadence, TSS and time in zone still show.">🔒 Private</button>' +
+        '<label class="numIn" title="Your FTP, for the power zones"><input id="powerFtp" type="number" inputmode="numeric" min="50" max="600" value="' + ftpVal + '" oninput="drawPower()"><span>FTP</span></label>' +
+        '<label class="numIn" id="maxHrBox" title="Your max heart rate, for Peloton\'s heart-rate zones (65 / 75 / 85 / 95% of max). Kept on this device only.">' +
+          '<input id="powerMaxHr" type="number" inputmode="numeric" min="120" max="230" value="' + (maxHr || '') + '" oninput="drawPower()"><span>Max</span></label>' +
+        '<button type="button" id="chipSmooth" class="tg' + (isSmooth ? ' on' : '') + '" onclick="setSmooth(!isSmooth)" title="Smooth the traces (sharp zone steps, no jitter). Off draws every second as recorded.">〰️ Smooth</button>' +
+        '<button type="button" id="chipTall" class="tg' + (isTall ? ' on' : '') + '" onclick="setTall(!isTall)" title="Make the heart-rate and cadence strips twice as tall.">↕ Tall</button>' +
+      '</div>' +
+      '<div class="pwrStrava" id="powerStrava"></div>' +
+      '<div class="row pwrBtns"><button class="primary" id="powerCopy" disabled onclick="sharePower(false)">Copy</button>' +
+      (CAN_SHARE ? '<button id="powerShare" disabled onclick="sharePower(true)">Share</button>' : '') + '</div></div>';
+  }
   async function openPower(id) {
     const c = findClass(id);
     if (!c) return;
@@ -2322,30 +2470,11 @@
     const pick = t => { const d = new Date(t * 1000);
       return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: d.getFullYear() === thisYear ? undefined : 'numeric' }) +
              ' · ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
-    box.innerHTML = '<div class="sheet pwr" onclick="event.stopPropagation()">' +
-      '<button type="button" class="pwrX" onclick="closePower()" aria-label="Close">✕</button>' +
-      '<div class="pwrTop">' + (times.length > 1
+    box.innerHTML = powerSheetHtml('<div class="pwrTop">' + (times.length > 1
         ? '<span>Ridden</span><select id="powerRide" onchange="loadPowerRide()" title="You\'ve ridden this class ' + times.length + ' times: pick a ride">' +
           times.map(t => '<option value="' + t + '">' + esc(pick(t)) + '</option>').join('') + '</select>' +
           (c.ambiguous ? ' <i class="amb" title="Peloton has another class with the same title and air time, so some of these rides may be of the other one">(ambiguous)</i>' : '')
-        : '<span>' + esc(when(times[0])) + '</span>') + '<button type="button" class="hq" onclick="event.stopPropagation(); event.preventDefault(); openHelp(\'graphs\')" aria-label="Help" title="Help">?</button></div>' +
-      '<div id="powerMsg" class="muted pwrMsg">Getting your ride from Strava...</div>' +
-      '<canvas id="powerCanvas" class="hidden"></canvas>' +
-      // Controls: four equal toggles; FTP under Pwr and Max under HR.
-      '<div class="pwrCtl">' +
-        '<button type="button" id="chipPower" class="tg on" onclick="toggleTrace(\'power\')">⚡ Pwr</button>' +
-        '<button type="button" id="chipHr" class="tg" onclick="toggleTrace(\'hr\')">❤️ HR</button>' +
-        '<button type="button" id="chipCad" class="tg" onclick="toggleTrace(\'cad\')">🌀 RPM</button>' +
-        '<button type="button" id="chipPriv" class="tg' + (isPrivate ? ' on' : '') + '" onclick="setPrivate(!isPrivate)" title="Private hides your power and heart-rate numbers (zone watts, power, NP, output, average HR), so a shared graph doesn\'t give away your FTP. Cadence, TSS and time in zone still show.">🔒 Private</button>' +
-        '<label class="numIn" title="Your FTP, for the power zones"><input id="powerFtp" type="number" inputmode="numeric" min="50" max="600" value="' + (ftp || st.ftp || '') + '" oninput="drawPower()"><span>FTP</span></label>' +
-        '<label class="numIn" id="maxHrBox" title="Your max heart rate, for Peloton\'s heart-rate zones (65 / 75 / 85 / 95% of max). Kept on this device only.">' +
-          '<input id="powerMaxHr" type="number" inputmode="numeric" min="120" max="230" value="' + (maxHr || '') + '" oninput="drawPower()"><span>Max</span></label>' +
-        '<button type="button" id="chipSmooth" class="tg' + (isSmooth ? ' on' : '') + '" onclick="setSmooth(!isSmooth)" title="Smooth the traces (sharp zone steps, no jitter). Off draws every second as recorded.">〰️ Smooth</button>' +
-        '<button type="button" id="chipTall" class="tg' + (isTall ? ' on' : '') + '" onclick="setTall(!isTall)" title="Make the heart-rate and cadence strips twice as tall.">↕ Tall</button>' +
-      '</div>' +
-      '<div class="pwrStrava" id="powerStrava"></div>' +
-      '<div class="row pwrBtns"><button class="primary" id="powerCopy" disabled onclick="sharePower(false)">Copy</button>' +
-      (CAN_SHARE ? '<button id="powerShare" disabled onclick="sharePower(true)">Share</button>' : '') + '</div></div>';
+        : '<span>' + esc(when(times[0])) + '</span>') + '<button type="button" class="hq" onclick="event.stopPropagation(); event.preventDefault(); openHelp(\'graphs\')" aria-label="Help" title="Help">?</button></div>', ftp || st.ftp || '', maxHr);
     box.onclick = closePower;
     document.body.appendChild(box);
     syncChips();
