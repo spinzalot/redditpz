@@ -1683,24 +1683,33 @@
       const canvas = await bragCanvas();
       const blob = await new Promise(ok => canvas.toBlob(ok, 'image/png'));
       const name = ((progress.challenge && progress.challenge.name) || 'rpz').replace(/[^A-Za-z0-9]+/g, '-') + '.png';
-      const file = new File([blob], name, { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] }) && matchMedia('(pointer:coarse)').matches) {
-        try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') throw e; }
-      } else bragSave(canvas, blob, name);
+      bragView(blob, name);
     } catch (e) { showError(e); }
     finally { btn.disabled = false; }
   }
-  function bragSave(canvas, blob, name) {   // computers: preview with Download and Copy image
+  // The picture shows on screen first. Share opens the phone's (or computer's) share sheet where it has one;
+  // Copy image and Download are offered on computers; on a phone, press and hold the picture to save it.
+  function bragView(blob, name) {
     document.querySelectorAll('.bragView').forEach(e => e.remove());
+    const file = new File([blob], name, { type: 'image/png' });
+    const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+    const touch = matchMedia('(pointer:coarse)').matches;
     const v = document.createElement('div'); v.className = 'bragView';
-    v.innerHTML = '<div class="bragBox"><img alt="Your progress picture"><div class="row" style="justify-content:center;margin-top:10px">' +
-      '<button type="button" class="bCopy">Copy image</button><a class="bDl" download><button type="button" class="primary">Download</button></a>' +
-      '<button type="button" class="bX">Close</button></div></div>';
+    v.innerHTML = '<div class="bragBox"><img alt="Your progress picture"><div class="row" style="justify-content:center;margin-top:10px;flex-wrap:wrap;gap:8px">' +
+      (canShare ? '<button type="button" class="primary bShare">Share</button>' : '') +
+      (touch ? (canShare ? '' : '<a class="bDl" download><button type="button" class="primary">Download</button></a>')
+             : '<button type="button" class="bCopy">Copy image</button><a class="bDl" download><button type="button"' + (canShare ? '' : ' class="primary"') + '>Download</button></a>') +
+      '<button type="button" class="bX">Close</button></div>' +
+      (touch ? '<p class="muted" style="text-align:center;font-size:13px;margin:8px 0 0">Or press and hold the picture to save it.</p>' : '') + '</div>';
     const url = URL.createObjectURL(blob);
-    v.querySelector('img').src = url; v.querySelector('.bDl').href = url; v.querySelector('.bDl').download = name;
+    v.querySelector('img').src = url;
+    if (v.querySelector('.bDl')) { v.querySelector('.bDl').href = url; v.querySelector('.bDl').download = name; }
+    if (canShare) v.querySelector('.bShare').onclick = async () => {
+      try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') showError(e); }
+    };
     v.querySelector('.bX').onclick = () => { v.remove(); URL.revokeObjectURL(url); };
     v.onclick = e => { if (e.target === v) v.querySelector('.bX').onclick(); };
-    v.querySelector('.bCopy').onclick = async e => {
+    if (v.querySelector('.bCopy')) v.querySelector('.bCopy').onclick = async e => {
       try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); e.target.textContent = 'Copied ✓'; }
       catch (err) { e.target.textContent = 'Copy not allowed here'; }
     };
