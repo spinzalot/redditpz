@@ -11,15 +11,36 @@
 (() => {
   const SITE = 'https://sourdoughrides.com';   // the build swaps this for staging in the staging copy
   const LAG = 2;   // seconds: the lookup and the timer page loading
-  const box = document.createElement('div');
-  box.style.cssText = 'position:fixed;z-index:2147483647;top:12px;left:12px;right:12px;margin:0 auto;max-width:440px;padding:14px 16px;' +
-    'background:#fff;color:#111;font:15px/1.45 -apple-system,system-ui,sans-serif;border:2px solid #0d9488;border-radius:12px;' +
-    'box-shadow:0 6px 24px rgba(0,0,0,.3);white-space:pre-wrap';
-  box.onclick = () => box.remove();
-  document.body.appendChild(box);
-  const say = t => { box.textContent = 'Timer sync: ' + t; };
+  // A full-screen overlay with one big centered card. No percent signs here (see above), so the card is
+  // centered with flexbox and rounded with pixel radii.
+  const old = document.getElementById('rpzTimerSync'); if (old) old.remove();
+  const wrap = document.createElement('div');
+  wrap.id = 'rpzTimerSync';
+  wrap.innerHTML = '<style>' +
+    '#rpzTimerSync{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;' +
+    'background:rgba(15,23,42,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);font-family:-apple-system,system-ui,sans-serif}' +
+    '#rpzTimerSync .c{width:calc(100vw - 48px);max-width:360px;box-sizing:border-box;padding:30px 24px 26px;border-radius:24px;text-align:center;color:#fff;' +
+    'background:linear-gradient(135deg,#0d9488,#22c55e);box-shadow:0 18px 50px rgba(0,0,0,.35);animation:rpzIn .45s cubic-bezier(.2,1.5,.4,1)}' +
+    '#rpzTimerSync .c.bad{background:linear-gradient(135deg,#b91c1c,#f97316)}' +
+    '#rpzTimerSync .r{width:58px;height:58px;margin:0 auto 18px;border:6px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:999px;animation:rpzSpin .8s linear infinite}' +
+    '#rpzTimerSync .e{font-size:58px;line-height:1;margin:0 0 14px}' +
+    '#rpzTimerSync .t{font-size:26px;font-weight:800;line-height:1.2;letter-spacing:-.01em}' +
+    '#rpzTimerSync .s{font-size:17px;line-height:1.4;margin-top:10px;opacity:.92}' +
+    '@keyframes rpzSpin{to{transform:rotate(360deg)}}@keyframes rpzIn{from{transform:scale(.7);opacity:0}}' +
+    '</style><div class="c"></div>';
+  document.body.appendChild(wrap);
+  const card = wrap.querySelector('.c');
+  const esc = t => String(t).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+  // icon: 'spin' for the ring, or an emoji. bad: red card that closes on a tap.
+  const show = (icon, title, sub, bad) => {
+    card.className = 'c' + (bad ? ' bad' : '');
+    card.innerHTML = (icon === 'spin' ? '<div class="r"></div>' : '<div class="e">' + icon + '</div>') +
+      '<div class="t">' + esc(title) + '</div>' + (sub ? '<div class="s">' + esc(sub) + '</div>' : '');
+    wrap.onclick = bad ? () => wrap.remove() : null;
+  };
+  const fail = msg => show('\u{1F6B2}', 'Hmm, not yet', msg + ' (Tap to close.)', true);
   if (!/(^|\.)onepeloton\.com$/.test(location.hostname)) {
-    say('Open members.onepeloton.com during your class, then tap this bookmark there. (Tap to close.)');
+    fail('Open members.onepeloton.com during your class, then tap this bookmark there.');
     return;
   }
   let token = '';
@@ -34,7 +55,7 @@
   const mmss = s => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return m + ':' + String(s - 60 * m).padStart(2, '0'); };
   (async () => {
     try {
-      say('Finding your class…');
+      show('spin', 'Syncing timer to your ride', 'Finding your class…');
       const me = await api('/api/me');
       const list = await api('/api/user/' + me.id + '/workouts?limit=1&joins=peloton.ride');
       const w = list.data && list.data[0];
@@ -47,10 +68,10 @@
       if (!ridden) throw new Error('Peloton has no ride time yet. Pedal for a few seconds, then tap again.');
       const at = Math.floor(ridden) + LAG;
       if (ride.duration && at >= ride.duration) throw new Error('This class is already over.');
-      say((ride.title || 'Your class') + ' at ' + mmss(at) + '. Opening the timer…');
+      show('\u{1F6B4}', ride.title || 'Your class', 'Starting at ' + mmss(at) + ': let\'s go!');
       location.href = SITE + '/ride/' + ride.id + '/timer#at=' + at;
     } catch (e) {
-      say((e.name === 'AbortError' ? 'Peloton didn\'t answer in time. Try again.' : e.message) + ' (Tap to close.)');
+      fail(e.name === 'AbortError' ? 'Peloton didn\'t answer in time. Try again.' : e.message);
     }
   })();
 })();
