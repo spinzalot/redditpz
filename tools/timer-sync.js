@@ -26,6 +26,8 @@
     '#rpzTimerSync .e{font-size:58px;line-height:1;margin:0 0 14px}' +
     '#rpzTimerSync .t{font-size:26px;font-weight:800;line-height:1.2;letter-spacing:-.01em}' +
     '#rpzTimerSync .s{font-size:17px;line-height:1.4;margin-top:10px;opacity:.92}' +
+    '#rpzTimerSync .k{font-size:19px;font-weight:700;line-height:1.3;margin-top:12px}' +
+    '#rpzTimerSync .a{font-size:17px;margin-top:6px;font-variant-numeric:tabular-nums}' +
     '@keyframes rpzSpin{to{transform:rotate(360deg)}}@keyframes rpzIn{from{transform:scale(.7);opacity:0}}' +
     '</style><div class="c"></div>';
   document.body.appendChild(wrap);
@@ -36,6 +38,13 @@
     card.className = 'c' + (bad ? ' bad' : '');
     card.innerHTML = (icon === 'spin' ? '<div class="r"></div>' : '<div class="e">' + icon + '</div>') +
       '<div class="t">' + esc(title) + '</div>' + (sub ? '<div class="s">' + esc(sub) + '</div>' : '');
+  };
+  // While syncing the card stays put and only its lines fill in: the class name, then the start time.
+  const progress = (klass, at) => {
+    card.className = 'c';
+    card.innerHTML = '<div class="r"></div><div class="t">Syncing timer to your ride</div>' +
+      (klass ? '<div class="k">' + esc(klass) + '</div>' : '<div class="s">Finding your class…</div>') +
+      '<div class="a">' + (at ? 'Starting at ' + at : '&nbsp;') + '</div>';   // the line is kept from the start so the card doesn't grow
   };
   // A tap anywhere closes it. And Safari keeps this page in memory when the timer opens, so Back would show the
   // card again: take it off as the page is left, and again if the page comes back from that memory.
@@ -59,20 +68,21 @@
   const mmss = s => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return m + ':' + String(s - 60 * m).padStart(2, '0'); };
   (async () => {
     try {
-      show('spin', 'Syncing timer to your ride', 'Finding your class…');
+      progress('', '');
       const me = await api('/api/me');
       const list = await api('/api/user/' + me.id + '/workouts?limit=1&joins=peloton.ride');
       const w = list.data && list.data[0];
       const ride = (w && (w.ride || (w.peloton && w.peloton.ride))) || {};
       if (!w || w.status !== 'IN_PROGRESS') throw new Error('No class in progress. Start your class, then tap this again.');
       if (!ride.id || !/^[0-9a-f]{32}$/.test(ride.id)) throw new Error('This workout isn\'t a class (Just Ride or a scenic ride?), so there is no timer for it.');
+      progress(ride.title || 'Your class', '');
       const g = await api('/api/workout/' + w.id + '/performance_graph?every_n=1');
       const ped = g.seconds_since_pedaling_start || [];
       const ridden = ped.length ? ped[ped.length - 1] : 0;
       if (!ridden) throw new Error('Peloton has no ride time yet. Pedal for a few seconds, then tap again.');
       const at = Math.floor(ridden) + LAG;
       if (ride.duration && at >= ride.duration) throw new Error('This class is already over.');
-      show('\u{1F6B4}', ride.title || 'Your class', 'Starting at ' + mmss(at) + ': let\'s go!');
+      progress(ride.title || 'Your class', mmss(at));
       location.href = SITE + '/ride/' + ride.id + '/timer#at=' + at;
     } catch (e) {
       fail(e.name === 'AbortError' ? 'Peloton didn\'t answer in time. Try again.' : e.message);
