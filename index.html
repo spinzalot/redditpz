@@ -105,6 +105,11 @@
     .grid.cal tr:first-child th:first-child { width:44px; }
     .grid.cal td { overflow-wrap:anywhere; }
     .grid.cal td { position:relative; height:46px; padding:14px 2px 4px; border-radius:8px; vertical-align:middle; }
+    /* Quiet progress marks, kept to the margins so the tiles read as before: a finished week gets a hairline
+       outline and a ✓ on its label; a weekday done every week so far gets a green header with a small flame. */
+    .grid.cal th.wkDone, .grid.cal th.streak { color:var(--done); }
+    .grid.cal th.streak .fl { font-size:11px; margin-left:1px; }
+    .wkLine { position:absolute; pointer-events:none; border:1px solid rgba(46,125,50,.45); border-radius:11px; }
     .grid.cal td.cell.complete, .grid.cal td.cell.other { font-size:18px; }
     .grid.cal td.empty { border-style:dashed; }
     .grid.cal td.cell { padding-bottom:9px; }
@@ -1504,9 +1509,15 @@
       return { html: '<span class="dom' + (newMonth ? ' mon' : '') + '">' + esc(label) + '</span>', today: dt.toDateString() === todayKey };
     };
     const hd = (key, label, tip) => '<th class="pick' + (selCell === key ? ' sel' : '') + '" title="' + tip + '" onclick="pickGroup(\'' + key + '\')">' + label + '</th>';
-    h += '<table class="grid cal"><tr>' + hd('ALL', 'Week', 'The whole program') + slots.map(d => hd('D:' + d, esc(d), 'Every ' + esc(d))).join('') + '</tr>';
+    const marks = progressMarks(p, ch, weeks, slots);
+    const hdc = (key, label, tip, cls) => hd(key, label, tip).replace('<th class="pick', '<th class="pick' + (cls ? ' ' + cls : ''));
+    h += '<table class="grid cal"><tr>' + hd('ALL', 'Week', 'The whole program') +
+         slots.map(d => marks.streak.has(d)
+           ? hdc('D:' + d, esc(d) + '<span class="fl" aria-hidden="true">🔥</span>', 'Every ' + esc(d) + ' so far', 'streak')
+           : hd('D:' + d, esc(d), 'Every ' + esc(d))).join('') + '</tr>';
     weeks.forEach(w => {
-      h += '<tr>' + hd('W:' + w, w, 'Week ' + w);
+      h += '<tr' + (marks.weeks.has(w) ? ' data-wkdone="1"' : '') + '>' +
+           (marks.weeks.has(w) ? hdc('W:' + w, '✓' + w, 'Week ' + w + ' done', 'wkDone') : hd('W:' + w, w, 'Week ' + w));
       slots.forEach(d => {
         const cs = p.classes.filter(c => c.week === w && c.slot === d);
         const cn = corner(w, d);
@@ -1526,7 +1537,43 @@
     $('pSummary').innerHTML = h;
     $('pSummary').querySelectorAll('td.cell').forEach(td =>
       onLongPress(td, () => toggleManual(Number(td.dataset.week), td.dataset.slot)));
+    drawWeekLines();
   }
+
+  // Which weeks are finished, and which weekdays are done every week so far ("so far" = days up to today, so this
+  // week's later days can't break a streak; riding ahead or out of order still counts). Hand checks count too.
+  // A weekday shows its streak from 2 such weeks on. No counts or fractions anywhere: only what's achieved shows.
+  function progressMarks(p, ch, weeks, slots) {
+    const weeksDone = new Set(), streak = new Set();
+    weeks.forEach(w => { const cs = p.classes.filter(c => c.week === w); if (cs.length && cs.every(c => c.done)) weeksDone.add(w); });
+    const today = new Date(); today.setHours(23, 59, 59, 999);
+    slots.forEach(d => {
+      const cs = p.classes.filter(c => c.week && c.slot === d);
+      const dated = cs.filter(c => { const dt = progDay(ch, c.week, d); return dt && dt <= today; });
+      // No program dates: fall back to "every week up to the latest one ridden on this weekday".
+      const upTo = dated.length || cs.some(c => progDay(ch, c.week, d)) ? dated
+        : cs.filter(c => c.week <= Math.max(0, ...cs.filter(x => x.done).map(x => x.week)));
+      const wks = new Set(upTo.map(c => c.week));
+      if (wks.size >= 2 && upTo.every(c => c.done)) streak.add(d);
+    });
+    return { weeks: weeksDone, streak: streak };
+  }
+  // The hairline around a finished week is drawn over the table (its cells sit apart, so a row border can't do it).
+  function drawWeekLines() {
+    const box = $('pSummary');
+    box.querySelectorAll('.wkLine').forEach(e => e.remove());
+    const rows = box.querySelectorAll('table.grid.cal tr[data-wkdone]');
+    if (!rows.length) return;
+    if (getComputedStyle(box).position === 'static') box.style.position = 'relative';
+    const b = box.getBoundingClientRect();
+    rows.forEach(tr => {
+      const r = tr.getBoundingClientRect(), line = document.createElement('div');
+      line.className = 'wkLine';
+      line.style.cssText = 'left:' + (r.left - b.left - 2) + 'px;top:' + (r.top - b.top - 2) + 'px;width:' + (r.width + 4) + 'px;height:' + (r.height + 4) + 'px';
+      box.appendChild(line);
+    });
+  }
+  addEventListener('resize', () => { if ($('pSummary').querySelector('tr[data-wkdone]')) drawWeekLines(); });
 
   // ----- Long press (phones) / right-click (computers) -----
   let suppressClick = false;
