@@ -413,6 +413,11 @@
     @keyframes glow { 0%, 100% { box-shadow:0 0 0 0 rgba(63,207,156,0); } 25%, 60% { box-shadow:0 0 0 4px rgba(63,207,156,.75), 0 0 14px 4px rgba(63,207,156,.45); } }
     @media (prefers-reduced-motion: reduce) { td.cell.pop { animation:glow 2.4s ease-in-out; }
                                               .partyCard, .partyCard.show { transform:translateX(-50%); transition:opacity .6s ease-in; } }
+    /* Drag-to-bookmarks-bar buttons: computers only; phones get Copy instead */
+    a.bmDrag { display:inline-block; padding:9px 16px; border-radius:10px; border:2px dashed var(--accent, #0d9488); color:var(--accent, #0d9488);
+               font-weight:700; text-decoration:none; cursor:grab; background:#f0fdfa; }
+    .forDesk { display:none; } .forTouch { display:block; }
+    @media (hover:hover) and (pointer:fine) { .forDesk { display:block; } .forTouch { display:none; } }
   </style>
 </head>
 <body>
@@ -520,11 +525,22 @@
         <details id="sDetails" class="muted hidden"><summary>Technical details of the last sync</summary><pre id="sOut"></pre></details>
       </div>
       <div class="card">
-        <h3 style="margin:0 0 6px">No file: sync from Peloton<button type="button" class="hq" onclick="openHelp('pelotonsync')" aria-label="Help" title="How to set it up">?</button></h3>
+        <h3 style="margin:0 0 6px">Rides Sync: no file needed<button type="button" class="hq" onclick="openHelp('pelotonsync')" aria-label="Help" title="How to set it up">?</button></h3>
         <p style="margin:0 0 8px">Save a bookmark once, then tap it on Peloton's website: it reads your rides and brings them here, no download.</p>
-        <p style="margin:0"><button type="button" onclick="copyBookmarklet(this)">Copy the bookmark</button>
+        <div class="forDesk" style="margin:0 0 4px">
+          <p style="margin:0 0 6px"><a class="bmDrag" id="dragRides" href="#" title="Drag me to your bookmarks bar" onclick="return dragOnly(event)">⤓ Rides Sync</a></p>
+          <p class="muted" style="margin:0;font-size:13px">Drag this button to your bookmarks bar. Don't see the bar? Press Ctrl+Shift+B (⌘+Shift+B on a Mac).</p>
+        </div>
+        <p class="forTouch" style="margin:0"><button type="button" onclick="copyBookmarklet(this)">Copy the bookmark</button>
           <button type="button" class="linkish" style="font-size:14px" onclick="openHelp('pelotonsync')">How to set it up ›</button></p>
         <p class="muted" style="margin:8px 0 0;font-size:13px">It reads only your newest rides. For your whole history (rarely needed), <a href="https://members.onepeloton.com/profile/workouts#rpzfull">open Peloton this way</a>, then tap the bookmark.</p>
+      </div>
+      <div class="card hidden" id="cTimerSync">
+        <h3 style="margin:0 0 6px">Timer Sync <span class="muted" style="font-size:12px;font-weight:600;border:1px solid #cbd5e1;border-radius:6px;padding:1px 6px;vertical-align:middle">Beta · staging · admins</span></h3>
+        <p style="margin:0 0 8px">Tap it on Peloton's website during a class: it opens Sean's timer for that class, already at the second you've reached.</p>
+        <div class="forDesk"><p style="margin:0"><a class="bmDrag" id="dragTimer" href="#" title="Drag me to your bookmarks bar" onclick="return dragOnly(event)">⤓ Timer Sync</a></p></div>
+        <p class="forTouch" style="margin:0"><button type="button" onclick="copyText(TIMER_BOOKMARKLET, this, 'Copy the bookmark')">Copy the bookmark</button></p>
+        <p class="muted" style="margin:8px 0 0;font-size:13px">Uses Sean's staging site until his live site has the update, so the newest classes may not open yet. Set it up like Rides Sync, named <b>Timer Sync</b>.</p>
       </div>
     </div>
 
@@ -1258,6 +1274,7 @@
   function updateSetSummaries() {
     if (!me || !me.rider || !$('sumClasses')) return;
     $('setAdmin').classList.toggle('hidden', !me.admin);
+    $('cTimerSync').classList.toggle('hidden', !me.admin);   // beta, staging only: admins until Sean's live site has #at=
     $('recentBtn').classList.toggle('hidden', !(me.rider.strava && me.rider.strava.connected));
     $('sumClasses').textContent = 'Program rides ' + ($('pPrograms').checked ? 'on' : 'off') + ' · retired ' + ($('pRetired').checked ? 'on' : 'off');
     $('sumNotes').textContent = ['recommendation', 'info'].filter(t => noteTypes[t] !== false).map(t => NOTE_TYPES[t].icon).concat('⚠️').join(' ');
@@ -1953,10 +1970,18 @@
     $('pSynced').innerHTML = '<div class="row" style="justify-content:space-between"><b>One more step: a full sync</b>' +
       '<button style="font-size:13px;padding:4px 10px" onclick="$(\'pSynced\').classList.add(\'hidden\')">×</button></div>' +
       '<p style="margin:6px 0">' + (me.rider.lastRideAt ? 'This sync needs older rides too: a challenge changed, or your last sync came from another device or didn\'t finish.' : 'This is your first sync, so it needs all your rides.') +
-      ' Open Peloton with the button below, then tap your <b>RPZ sync</b> bookmark again: it will read your whole history this once.</p>' +
+      ' Open Peloton with the button below, then tap your <b>Rides Sync</b> bookmark again: it will read your whole history this once.</p>' +
       '<div class="row"><button class="primary" onclick="location.href=PELOTON_FULL">Open Peloton for a full sync</button></div>';
     $('pSynced').classList.remove('hidden');
     showTab('Progress');
+  }
+  const TIMER_BOOKMARKLET = "javascript:void((()=>{const u=\"https://staging.sourdoughrides.workers.dev\",m=document.getElementById(\"rpzTimerSync\");m&&m.remove();const i=document.createElement(\"div\");i.id=\"rpzTimerSync\",i.innerHTML='<style>#rpzTimerSync{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(15,23,42,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);font-family:-apple-system,system-ui,sans-serif}#rpzTimerSync .c{width:calc(100vw - 48px);max-width:360px;box-sizing:border-box;padding:30px 24px 26px;border-radius:24px;text-align:center;color:#fff;background:linear-gradient(135deg,#0d9488,#22c55e);box-shadow:0 18px 50px rgba(0,0,0,.35);animation:rpzIn .45s cubic-bezier(.2,1.5,.4,1)}#rpzTimerSync .c.bad{background:linear-gradient(135deg,#b91c1c,#f97316)}#rpzTimerSync .r{width:58px;height:58px;margin:0 auto 18px;border:6px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:999px;animation:rpzSpin .8s linear infinite}#rpzTimerSync .e{font-size:58px;line-height:1;margin:0 0 14px}#rpzTimerSync .t{font-size:26px;font-weight:800;line-height:1.2;letter-spacing:-.01em}#rpzTimerSync .s{font-size:17px;line-height:1.4;margin-top:10px;opacity:.92}#rpzTimerSync .k{font-size:19px;font-weight:700;line-height:1.3;margin-top:12px}#rpzTimerSync .a{font-size:17px;margin-top:6px;font-variant-numeric:tabular-nums}@keyframes rpzSpin{to{transform:rotate(360deg)}}@keyframes rpzIn{from{transform:scale(.7);opacity:0}}</style><div class=\"c\"></div>',document.body.appendChild(i);const o=i.querySelector(\".c\"),s=e=>String(e).replace(/[&<>]/g,t=>({\"&\":\"&amp;\",\"<\":\"&lt;\",\">\":\"&gt;\"})[t]),f=(e,t,r,n)=>{o.className=\"c\"+(n?\" bad\":\"\"),o.innerHTML=(e===\"spin\"?'<div class=\"r\"></div>':'<div class=\"e\">'+e+\"</div>\")+'<div class=\"t\">'+s(t)+\"</div>\"+(r?'<div class=\"s\">'+s(r)+\"</div>\":\"\")},c=(e,t)=>{o.className=\"c\",o.innerHTML='<div class=\"r\"></div><div class=\"t\">Syncing timer to your ride</div>'+(e?'<div class=\"k\">'+s(e)+\"</div>\":'<div class=\"s\">Finding your class\\u2026</div>')+'<div class=\"a\">'+(t?\"Starting at \"+t:\"&nbsp;\")+\"</div>\"};i.onclick=()=>i.remove(),addEventListener(\"pagehide\",()=>i.remove(),{once:!0}),addEventListener(\"pageshow\",e=>{e.persisted&&i.remove()},{once:!0});const g=e=>f(\"\\u{1F6B2}\",\"Hmm, not yet\",e+\" (Tap to close.)\",!0);if(!/(^|\\.)onepeloton\\.com$/.test(location.hostname)){g(\"Open members.onepeloton.com during your class, then tap this bookmark there.\");return}let a=\"\";const y=e=>{try{const t=JSON.parse(e),r=t&&(t.body||t);return r&&(r.access_token||r.token&&r.token.access_token)||\"\"}catch{return\"\"}};[localStorage,sessionStorage].forEach(e=>{for(let t=0;t<e.length&&!a;t++)a=y(e.getItem(e.key(t)))});const d=e=>{const t=new AbortController;return setTimeout(()=>t.abort(),1e4),fetch(\"https://api.onepeloton.com\"+e,{credentials:\"include\",headers:a?{Authorization:\"Bearer \"+a}:{},signal:t.signal}).then(r=>{if(!r.ok)throw new Error(r.status===401?\"Peloton says you are signed out. Sign in on this page and try again.\":\"Peloton answered \"+r.status);return r.json()})},b=e=>{e=Math.max(0,Math.round(e));const t=Math.floor(e/60);return t+\":\"+String(e-60*t).padStart(2,\"0\")};(async()=>{try{c(\"\",\"\");const e=await d(\"/api/me\"),t=await d(\"/api/user/\"+e.id+\"/workouts?limit=1&joins=peloton.ride\"),r=t.data&&t.data[0],n=r&&(r.ride||r.peloton&&r.peloton.ride)||{};if(!r||r.status!==\"IN_PROGRESS\")throw new Error(\"No class in progress. Start your class, then tap this again.\");if(!n.id||!/^[0-9a-f]{32}$/.test(n.id))throw new Error(\"This workout isn't a class (Just Ride or a scenic ride?), so there is no timer for it.\");c(n.title||\"Your class\",\"\");const p=(await d(\"/api/workout/\"+r.id+\"/performance_graph?every_n=1\")).seconds_since_pedaling_start||[],h=p.length?p[p.length-1]:0;if(!h)throw new Error(\"Peloton has no ride time yet. Pedal for a few seconds, then tap again.\");const l=Math.floor(h)+2;if(n.duration&&l>=n.duration)throw new Error(\"This class is already over.\");c(n.title||\"Your class\",b(l)),location.href=u+\"/ride/\"+n.id+\"/timer#at=\"+l}catch(e){g(e.name===\"AbortError\"?\"Peloton didn't answer in time. Try again.\":e.message)}})()})())";   // built by tools/build-timer-sync.sh (staging copy until the live site has #at=)
+  // The drag buttons carry the bookmarks as their links; a click would run them here, so it only explains.
+  (function () { $('dragRides').href = PELOTON_BOOKMARKLET; $('dragTimer').href = TIMER_BOOKMARKLET; })();
+  function dragOnly(ev) { ev.preventDefault(); toast('Drag the button to your bookmarks bar, then use it on Peloton\'s website.'); return false; }
+  function copyText(text, btn, label) {
+    const done = () => { btn.textContent = 'Copied ✓'; setTimeout(() => { btn.textContent = label; }, 2000); };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => prompt('Copy this:', text)); else prompt('Copy this:', text);
   }
   function copyBookmarklet(btn) {
     const done = () => { btn.textContent = 'Copied ✓'; setTimeout(() => { btn.textContent = 'Copy the bookmark'; }, 2000); };
