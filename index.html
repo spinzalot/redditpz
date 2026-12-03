@@ -393,6 +393,22 @@
     pre { white-space:pre-wrap; font-size:13px; background:#f3f3f5; padding:10px; border-radius:8px; }
     .error { color:var(--accent); }
     ol { padding-left:20px; } ol li { margin-bottom:6px; }
+    /* Celebrations (newly checked rides, finished weeks or rows, finished challenges) */
+    #party { position:fixed; inset:0; width:100vw; height:100vh; pointer-events:none; z-index:9998; }
+    td.cell.pop { animation:pop 1s ease-out; position:relative; z-index:2; }
+    @keyframes pop { 0% { transform:scale(1); } 25% { transform:scale(1.3); box-shadow:0 0 0 7px rgba(63,207,156,.6); }
+                     100% { transform:scale(1); box-shadow:0 0 0 0 rgba(63,207,156,0); } }
+    .partyCard { position:fixed; left:50%; bottom:9%; z-index:9999; width:calc(100% - 40px); max-width:340px; box-sizing:border-box;
+                 transform:translateX(-50%) scale(.7); opacity:0; transition:transform .45s cubic-bezier(.2,1.5,.4,1), opacity .3s;
+                 background:#fff; color:var(--ink); border-radius:20px; padding:22px 20px 18px; text-align:center;
+                 box-shadow:0 14px 44px rgba(0,0,0,.28); }
+    .partyCard.show { transform:translateX(-50%) scale(1); opacity:1; }
+    .partyCard .pEmoji { font-size:52px; line-height:1.1; }
+    .partyCard h2 { margin:8px 0 4px; font-size:22px; }
+    .partyCard p { margin:0 0 14px; color:var(--muted); }
+    .partyCard .row { justify-content:center; }
+    @media (prefers-reduced-motion: reduce) { td.cell.pop { animation:none; box-shadow:0 0 0 3px rgba(63,207,156,.7); }
+                                              .partyCard { transition:none; } }
   </style>
 </head>
 <body>
@@ -530,6 +546,7 @@
         <div class="setBody">
         <div class="toggle"><input type="checkbox" id="pRetired" onchange="filtersChanged()"><label for="pRetired">Show retired classes I've done</label></div>
         <div class="toggle"><input type="checkbox" id="pPrograms" checked onchange="filtersChanged()"><label for="pPrograms">Show Peloton program rides</label></div>
+        <div class="toggle"><input type="checkbox" id="pParty" checked onchange="setParty(this.checked)"><label for="pParty">🎉 Celebrate new check marks (confetti, fireworks)</label></div>
         </div>
       </details>
       <details class="card set" name="settings" id="setNotes" ontoggle="setToggled(this)">
@@ -878,7 +895,8 @@
   function renderPicker() {
     const list = shownChallenges(), keep = $('cChallenge').value;
     const single = list.length === 1;
-    $('cChallenge').innerHTML = list.map(c => '<option value="' + c.id + '">' + esc(c.name) + '</option>').join('') +
+    const won = trophies();
+    $('cChallenge').innerHTML = list.map(c => '<option value="' + c.id + '">' + (won.has(c.id) ? '🏆 ' : '') + esc(c.name) + '</option>').join('') +
       '<option value="' + CHOOSE + '">Choose challenges…</option>';
     if (list.some(c => c.id === keep)) $('cChallenge').value = keep;
     $('cChallenge').classList.toggle('hidden', single);
@@ -942,6 +960,7 @@
     try { localStorage.setItem('rpzPrefs', JSON.stringify(prefs)); } catch (e) {}
   }
   function applyPrefs() {
+    $('pParty').checked = partyOn();
     const p = loadPrefs();
     if (p.challenge && shownChallenges().some(c => c.id === p.challenge)) $('cChallenge').value = p.challenge;
     lastChallenge = $('cChallenge').value;
@@ -1288,6 +1307,7 @@
       const fresh = await fetchData('progress', id);
       if ($('cChallenge').value !== id || currentTab !== 'Progress') return;   // user moved on
       if (!cached || JSON.stringify(cached) !== JSON.stringify(fresh)) { progressRaw = fresh; applyProgressFilters(); renderProgress(); }
+      if (partyPending.delete(id)) celebrate(cached, fresh);
     } catch (e) { if (!cached) $('pSummary').innerHTML = ''; showError(e); }
   }
 
@@ -1506,8 +1526,10 @@
     const mark = !c.manual;
     const redraw = () => { applyProgressFilters(); renderProgramGrid(); };
     delete cache.buddies[progressRaw.challenge.id];
+    const before = mark ? JSON.parse(JSON.stringify(progressRaw)) : null;
     c.manual = mark; c.done = mark;   // show it right away
     redraw();
+    if (before) celebrate(before, progressRaw);   // a hand check finishing a week or the program celebrates too
     toast(mark ? 'Marked done ✓' : 'Mark removed');
     try {
       const r = await api('toggleManual', { challengeId: progress.challenge.id, classId: c.id });
@@ -1558,7 +1580,7 @@
         const d = cs.filter(c => c.done).length;
         const key = len + '|' + t;
         h += '<td class="cell' + (d === cs.length ? ' complete' : '') + (selCell === key ? ' sel' : inGroup(len, t) ? ' insel' : '') +
-             '" onclick="pickCell(' + len + ',\'' + t + '\')">' + d + '/' + cs.length + budBadge(cs) + '</td>';
+             '" data-len="' + len + '" data-type="' + esc(t) + '" onclick="pickCell(' + len + ',\'' + t + '\')">' + d + '/' + cs.length + budBadge(cs) + '</td>';
       });
       h += '</tr>';
     });
@@ -2004,6 +2026,7 @@
   function showSyncResult(newly) {
     const hiddenIds = new Set(me.challenges.filter(c => c.hidden).map(c => c.id));
     newly = newly.filter(g => !hiddenIds.has(g.id));
+    newly.forEach(g => partyPending.add(g.id));   // celebrate when each challenge's fresh progress arrives
     let n = 0, body = '';
     newly.forEach(g => {
       n += g.titles.length;
@@ -2014,6 +2037,186 @@
       (n ? 'Synced: ' + n + ' new ride' + (n === 1 ? '' : 's') + ' counted 🎉' : 'Synced: no new challenge rides since last time.') +
       '</b><button style="font-size:13px;padding:4px 10px" onclick="$(\'pSynced\').classList.add(\'hidden\')">×</button></div>' + body;
     $('pSynced').classList.remove('hidden');
+  }
+
+  // ----- Celebrations -----
+  // After a sync, each challenge with newly counted rides is marked pending; when its fresh progress arrives,
+  // the old and new progress are compared:
+  //   a newly checked tile pops and throws a little confetti (several tiles go one after another);
+  //   a week, weekday, length row or type column that just filled up gets a confetti shower and a card;
+  //   a finished challenge gets fireworks, a card and a 🏆 in the challenge picker.
+  // Gray checks you add by hand count the same as ride-matched ones: long-pressing a day celebrates at once,
+  // and finishing a week or the program counts both kinds. Off in Settings › Classes; with
+  // Reduce Motion on, the cards still show but nothing flies. Android phones also buzz.
+  const partyPending = new Set();
+  function partyOn() { try { return localStorage.getItem('rpzParty') !== 'off'; } catch (e) { return true; } }
+  function setParty(on) { try { localStorage.setItem('rpzParty', on ? 'on' : 'off'); } catch (e) {} }
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const buzz = p => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
+  function trophies() { try { return new Set(JSON.parse(localStorage.getItem('rpzTrophies') || '[]')); } catch (e) { return new Set(); } }
+  function addTrophy(id) {
+    const t = trophies(); if (t.has(id)) return;
+    t.add(id); try { localStorage.setItem('rpzTrophies', JSON.stringify([...t])); } catch (e) {}
+    const v = $('cChallenge').value; renderPicker(); $('cChallenge').value = v;
+  }
+  function partyVisible(raw) {   // the classes the grid shows, with the same filters
+    const f = libraryFilters();
+    return raw.classes.filter(c => (!c.retired || (f.includeRetired && c.done)) && (f.includePrograms || !c.program));
+  }
+  const DAY_PLURAL = { Mon: 'Mondays', Tue: 'Tuesdays', Wed: 'Wednesdays', Thu: 'Thursdays', Fri: 'Fridays', Sat: 'Saturdays', Sun: 'Sundays' };
+  function partyGroups(classes, prog) {   // key → { title, cs }: the grid's rows and columns
+    const g = new Map();
+    const add = (k, title, c) => { if (!g.has(k)) g.set(k, { title: title, cs: [] }); g.get(k).cs.push(c); };
+    classes.forEach(c => {
+      if (prog) { if (!c.week) return; add('W:' + c.week, 'Week ' + c.week + ' complete!', c); add('D:' + c.slot, 'All ' + (DAY_PLURAL[c.slot] || c.slot) + ' done!', c); }
+      else { add('L:' + c.len, 'All ' + c.len + ' min classes done!', c); add('T:' + c.type, 'All ' + (TYPE_SHORT[c.type] || c.type) + ' classes done!', c); }
+    });
+    return g;
+  }
+  function partyDiff(before, after) {
+    const prog = !!(after.challenge && after.challenge.kind === 'Program' && after.classes.some(c => c.week));
+    const a = partyVisible(after), b = before ? partyVisible(before) : null;
+    const allDone = list => list.length > 0 && list.every(c => c.done);
+    if (!b) return { prog: prog, total: a.length, fresh: [], groups: [], complete: allDone(a), unknown: true };
+    const was = new Set(b.filter(c => c.done).map(c => c.id));
+    const fresh = a.filter(c => c.done && !was.has(c.id));
+    const freshIds = new Set(fresh.map(c => c.id));
+    const bg = partyGroups(b, prog), groups = [];
+    partyGroups(a, prog).forEach((g, k) => {
+      const old = bg.get(k);
+      if (allDone(g.cs) && !(old && allDone(old.cs)) && g.cs.some(c => freshIds.has(c.id))) groups.push(g.title);
+    });
+    return { prog: prog, total: a.length, fresh: fresh, groups: groups, complete: allDone(a) && !allDone(b) && fresh.length > 0 };
+  }
+  function partyTiles(d) {   // the grid cells holding newly checked classes, top to bottom
+    const seen = new Set(), tds = [];
+    d.fresh.forEach(c => {
+      const sel = d.prog ? 'td.cell[data-week="' + c.week + '"][data-slot="' + c.slot + '"]'
+                         : 'td.cell[data-len="' + c.len + '"][data-type="' + c.type + '"]';
+      const td = $('pSummary').querySelector(sel);
+      if (td && !seen.has(td)) { seen.add(td); tds.push(td); }
+    });
+    return tds.sort((x, y) => x.getBoundingClientRect().top - y.getBoundingClientRect().top || x.getBoundingClientRect().left - y.getBoundingClientRect().left);
+  }
+  function celebrate(before, after) {
+    const id = after.challenge && after.challenge.id, name = (after.challenge && after.challenge.name) || 'the challenge';
+    const d = partyDiff(before, after);
+    if (d.unknown) d.complete = d.complete && !trophies().has(id);   // no earlier progress here: the trophy list says if it's new
+    if (d.complete && id) addTrophy(id);
+    if (!partyOn()) return;
+    const move = !calm(), tiles = partyTiles(d);
+    tiles.slice(0, 12).forEach((td, i) => setTimeout(() => {
+      td.classList.remove('pop'); void td.offsetWidth; td.classList.add('pop');
+      if (move) burstAt(td, 36);
+    }, 180 * i));
+    if (!tiles.length && move && (d.fresh.length || d.unknown)) burstAt(null, 60);
+    buzz([25, 40, 25]);
+    const next = 180 * Math.min(tiles.length, 12) + 450;
+    if (d.complete) setTimeout(() => {
+      if (move) fireworks(5000);
+      buzz([80, 60, 80, 60, 300]);
+      const n = d.total + ' ' + (d.prog ? 'rides' : 'classes');
+      partyCard('🏆', 'Challenge complete!', esc(name) + ': all ' + n + ' done.',
+                '🏆 Finished ' + name + ': all ' + n + ' done! #redditPZ');
+    }, next);
+    else if (d.groups.length) setTimeout(() => {
+      if (move) shower(170);
+      buzz([50, 50, 120]);
+      const title = d.groups[0];
+      partyCard('🎉', title, esc(name) + (d.groups.length > 1 ? '<br>' + d.groups.slice(1).map(esc).join('<br>') : ''),
+                '🎉 ' + d.groups[0].replace(/!$/, '') + ' in ' + name + '! #redditPZ');
+    }, next);
+  }
+  function partyCard(emoji, title, html, discord) {
+    document.querySelectorAll('.partyCard').forEach(e => e.remove());
+    const card = document.createElement('div');
+    card.className = 'partyCard'; card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', title);
+    card.innerHTML = '<div class="pEmoji">' + emoji + '</div><h2>' + esc(title) + '</h2><p>' + html + '</p>' +
+      '<div class="row"><button type="button" class="pCopy">Copy for Discord</button><button type="button" class="primary pClose">Nice!</button></div>';
+    document.body.appendChild(card);
+    requestAnimationFrame(() => card.classList.add('show'));
+    card.querySelector('.pClose').onclick = () => { card.classList.remove('show'); setTimeout(() => card.remove(), 300); };
+    card.querySelector('.pCopy').onclick = e => {
+      const b = e.target;
+      const ok = () => { b.textContent = 'Copied ✓'; setTimeout(() => { b.textContent = 'Copy for Discord'; }, 2000); };
+      if (navigator.clipboard) navigator.clipboard.writeText(discord).then(ok, () => prompt('Copy this:', discord)); else prompt('Copy this:', discord);
+    };
+  }
+
+  // A tiny particle engine on one full-screen canvas that ignores taps: confetti (paper bits that tumble and
+  // flutter down) and fireworks (rockets that burst into falling sparks). It stops drawing when the last bit is gone.
+  const PARTY_COLORS = ZONE_COLORS.concat(['#ffd54a', '#ff7ab6']);
+  let partyCv = null, partyParts = [], partyRaf = 0;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  function partyCanvas() {
+    if (!partyCv) { partyCv = document.createElement('canvas'); partyCv.id = 'party'; document.body.appendChild(partyCv); }
+    const dpr = window.devicePixelRatio || 1, w = innerWidth, h = innerHeight;
+    if (partyCv.width !== Math.round(w * dpr) || partyCv.height !== Math.round(h * dpr)) {
+      partyCv.width = Math.round(w * dpr); partyCv.height = Math.round(h * dpr);
+      partyCv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    return partyCv;
+  }
+  function spawn(p) { partyParts.push(p); if (!partyRaf) { partyCanvas(); partyRaf = requestAnimationFrame(partyTick); } }
+  function confettiBit(x, y, vx, vy, slow) {
+    spawn({ kind: 'paper', x: x, y: y, vx: vx, vy: vy, g: slow ? 0.06 : 0.28, drag: slow ? 0.992 : 0.975, s: rnd(6, 11),
+            rot: rnd(0, 6.28), vr: rnd(-0.25, 0.25), flip: rnd(0, 6.28), life: slow ? rnd(260, 340) : rnd(80, 130), c: pick(PARTY_COLORS) });
+  }
+  function burstAt(el, n) {
+    let x = innerWidth / 2, y = innerHeight / 3;
+    if (el) { const r = el.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top + r.height / 2; }
+    for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), v = rnd(3, 9); confettiBit(x, y, Math.cos(a) * v, Math.sin(a) * v - 4, false); }
+  }
+  function shower(n) {
+    for (let i = 0; i < n; i++) setTimeout(() => confettiBit(rnd(0, innerWidth), rnd(-40, -10), rnd(-1.5, 1.5), rnd(1, 3.5), true), rnd(0, 1400));
+  }
+  function fireworks(ms) {
+    const end = performance.now() + ms;
+    const launch = () => {
+      const h = innerHeight, peak = rnd(0.15, 0.42) * h, g = 0.16;
+      spawn({ kind: 'rocket', x: rnd(0.15, 0.85) * innerWidth, y: h + 5, vx: rnd(-1, 1), vy: -Math.sqrt(2 * g * (h - peak)), g: g, drag: 1,
+              life: 400, c: pick(PARTY_COLORS) });
+      if (performance.now() < end) setTimeout(launch, rnd(220, 520));
+    };
+    launch(); setTimeout(launch, 120);
+  }
+  function explode(p) {
+    const n = Math.round(rnd(50, 80)), c2 = pick(PARTY_COLORS), big = rnd(2.5, 5.5);
+    for (let i = 0; i < n; i++) {
+      const a = (6.28 * i) / n + rnd(-0.05, 0.05), v = big * rnd(0.6, 1);
+      spawn({ kind: 'spark', x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 0.05, drag: 0.975, s: rnd(1.6, 2.8),
+              life: rnd(60, 95), c: Math.random() < 0.7 ? p.c : c2 });
+    }
+  }
+  function partyTick() {
+    const cx = partyCv.getContext('2d');
+    cx.clearRect(0, 0, innerWidth, innerHeight);
+    const keep = [], now = partyParts;
+    partyParts = [];   // explode() adds sparks here while this frame draws
+    for (const p of now) {
+      p.vx *= p.drag; p.vy = p.vy * p.drag + p.g; p.x += p.vx; p.y += p.vy; p.life--;
+      if (p.kind === 'rocket') {
+        if (p.vy >= -0.5) { explode(p); continue; }
+        cx.globalAlpha = 1; cx.fillStyle = p.c; cx.fillRect(p.x - 1.5, p.y, 3, 9);
+        cx.globalAlpha = 0.35; cx.fillRect(p.x - 1, p.y + 9, 2, 14);
+        keep.push(p); continue;
+      }
+      if (p.life <= 0 || p.y > innerHeight + 30) continue;
+      cx.globalAlpha = Math.min(1, p.life / 35);
+      cx.fillStyle = p.c;
+      if (p.kind === 'spark') { cx.beginPath(); cx.arc(p.x, p.y, p.s, 0, 6.283); cx.fill(); }
+      else {
+        p.rot += p.vr; p.flip += 0.15; p.x += Math.sin(p.flip) * 0.6;   // tumble and flutter
+        cx.save(); cx.translate(p.x, p.y); cx.rotate(p.rot); cx.scale(1, Math.cos(p.flip));
+        cx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); cx.restore();
+      }
+      keep.push(p);
+    }
+    partyParts = keep.concat(partyParts);
+    cx.globalAlpha = 1;
+    partyRaf = partyParts.length ? requestAnimationFrame(partyTick) : 0;
+    if (!partyRaf) cx.clearRect(0, 0, innerWidth, innerHeight);
   }
 
   // ----- Buddies -----
