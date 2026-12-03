@@ -36,8 +36,12 @@
     card.className = 'c' + (bad ? ' bad' : '');
     card.innerHTML = (icon === 'spin' ? '<div class="r"></div>' : '<div class="e">' + icon + '</div>') +
       '<div class="t">' + esc(title) + '</div>' + (sub ? '<div class="s">' + esc(sub) + '</div>' : '');
-    wrap.onclick = bad ? () => wrap.remove() : null;
   };
+  // A tap anywhere closes it. And Safari keeps this page in memory when the timer opens, so Back would show the
+  // card again: take it off as the page is left, and again if the page comes back from that memory.
+  wrap.onclick = () => wrap.remove();
+  addEventListener('pagehide', () => wrap.remove(), { once: true });
+  addEventListener('pageshow', e => { if (e.persisted) wrap.remove(); }, { once: true });
   const fail = msg => show('\u{1F6B2}', 'Hmm, not yet', msg + ' (Tap to close.)', true);
   if (!/(^|\.)onepeloton\.com$/.test(location.hostname)) {
     fail('Open members.onepeloton.com during your class, then tap this bookmark there.');
