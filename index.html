@@ -426,7 +426,9 @@
     @media (hover:hover) and (pointer:fine) { .forDesk { display:block; } .forTouch { display:none; } }
     #syncIcon::after { content:''; position:absolute; inset:-4px; border-radius:50%; }   /* invisible ring: a 46px touch target around the 38px ↻ */
     /* Share picture (prototype) */
-    .shareBtn { font-size:13px; padding:4px 10px; margin-left:auto; margin-right:6px; }
+    .seg button.shareBtn { padding:5px 8px; display:inline-flex; align-items:center; }   /* sits in the Zones / Buddies group */
+    .titleRow.tight .zlab { display:none; }   /* only when the row would wrap: the rainbow strip stands for Zones */
+    .shareBtn:disabled { opacity:.5; }
     .brag { position:absolute; left:-10000px; top:0; width:420px; background:#fff; padding:16px 14px 10px; font-family:inherit; color:var(--ink); }
     .bragHead { border-bottom:1px solid var(--line); padding-bottom:10px; }
     .bragTitle { font-size:19px; font-weight:700; line-height:1.3; }
@@ -1478,14 +1480,26 @@
   // Title row: score on the left; on the right, what the tiles show. Program calendars: Zones | 👥 Buddies,
   // one at a time (tap the lit one again for plain tiles). Library grids have no zone strips: just 👥 Buddies.
   // With Buddies on, a row of names (and Friends only, ⚙) sits under the progress bar.
+  // Keep the title row on one line: if it wraps, the Zones button drops its word (the rainbow strip stays).
+  function fitTitleRow() {
+    const r = $('pSummary').querySelector('.titleRow');
+    if (!r || !r.querySelector('.zlab')) return;
+    r.classList.remove('tight');
+    const big = r.querySelector('.big'), seg = r.querySelector('.seg');
+    if (big && seg && seg.getBoundingClientRect().top > big.getBoundingClientRect().top + 4) r.classList.add('tight');
+  }
+  addEventListener('resize', () => fitTitleRow());
+  // Our own share glyph: a tray with an arrow out of the top.
+  const SHARE_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M12 3v12"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
   function titleRow(p, pct, cal) {
     const legend = '<span class="zs">' + ZONE_COLORS.map(c => '<span style="flex:1;background:' + c + '"></span>').join('') + '</span>';
     const zonesOn = showZones && !buddyOn;
     return '<div class="titleRow"><div class="big">' + p.done + '/' + p.total + ' <span style="color:#8e8e93;font-weight:600">(' + pct + '%)</span>' +
-      otherNote(p) + '</div>' + (me && me.admin ? '<button type="button" class="shareBtn" onclick="shareBrag(this)" title="Share a picture of your progress">Share</button>' : '') +
-      '<div class="seg tshow">' +
-      (cal && ZONES ? '<button type="button" class="' + (zonesOn ? 'on' : '') + '" title="Each class\'s time in each power zone" onclick="tileMode(\'zones\')">' + legend + 'Zones</button>' : '') +
+      otherNote(p) + '</div><div class="seg tshow">' +
+      (cal && ZONES ? '<button type="button" class="' + (zonesOn ? 'on' : '') + '" title="Each class\'s time in each power zone" onclick="tileMode(\'zones\')">' + legend + '<span class="zlab">Zones</span></button>' : '') +
       '<button type="button" class="' + (buddyOn ? 'on' : '') + '" title="Who else still needs each class" onclick="tileMode(\'buddies\')">👥<span class="tlab"> Buddies</span></button>' +
+      (me && me.admin ? '<button type="button" class="shareBtn" onclick="shareBrag(this)" title="Share a picture of your progress" aria-label="Share">' + SHARE_SVG + '</button>' : '') +
       '</div></div>';
   }
   function tileMode(m) {
@@ -1569,6 +1583,7 @@
     });
     h += '</table><div class="muted" style="font-size:13px;margin-top:6px">Long-press or right-click a day to mark it done.</div>';
     $('pSummary').innerHTML = h;
+    fitTitleRow();
     $('pSummary').querySelectorAll('td.cell').forEach(td =>
       onLongPress(td, () => toggleManual(Number(td.dataset.week), td.dataset.slot)));
     drawWeekLines();
@@ -1663,7 +1678,7 @@
     } finally { card.remove(); }
   }
   async function shareBrag(btn) {
-    const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making…';
+    btn.disabled = true;
     try {
       const canvas = await bragCanvas();
       const blob = await new Promise(ok => canvas.toBlob(ok, 'image/png'));
@@ -1673,7 +1688,7 @@
         try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') throw e; }
       } else bragSave(canvas, blob, name);
     } catch (e) { showError(e); }
-    finally { btn.disabled = false; btn.textContent = label; }
+    finally { btn.disabled = false; }
   }
   function bragSave(canvas, blob, name) {   // computers: preview with Download and Copy image
     document.querySelectorAll('.bragView').forEach(e => e.remove());
