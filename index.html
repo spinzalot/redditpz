@@ -424,6 +424,7 @@
                font-weight:700; text-decoration:none; cursor:grab; background:#f0fdfa; }
     .forDesk { display:none; } .forTouch { display:block; }
     @media (hover:hover) and (pointer:fine) { .forDesk { display:block; } .forTouch { display:none; } }
+    #syncIcon::after { content:''; position:absolute; inset:-4px; border-radius:50%; }   /* invisible ring: a 46px touch target around the 38px ↻ */
   </style>
 </head>
 <body>
@@ -1308,8 +1309,27 @@
   (function () {
     const b = $('syncIcon');
     b.addEventListener('contextmenu', e => { e.preventDefault(); syncHeld = false; syncOptions(); });
-    b.addEventListener('touchstart', () => { syncHeld = false; syncTimer = setTimeout(() => { syncHeld = true; syncOptions(); }, 500); }, { passive: true });
-    ['touchend', 'touchmove', 'touchcancel'].forEach(t => b.addEventListener(t, () => clearTimeout(syncTimer), { passive: true }));
+    // A tap is handled when the finger lifts, not left to the browser's click: on an Android phone (seen through a
+    // screen protector) quick taps drifted a few pixels, Chrome took them for the start of a scroll and sent no
+    // click, so only firmer presses worked. Lifting within half a second, within 12px of where it landed, is a tap.
+    let t0 = null;
+    b.addEventListener('touchstart', e => {
+      syncHeld = false; const p = e.touches[0]; t0 = { x: p.clientX, y: p.clientY, at: Date.now() };
+      syncTimer = setTimeout(() => { syncHeld = true; t0 = null; syncOptions(); }, 500);
+    }, { passive: true });
+    b.addEventListener('touchmove', e => {
+      const p = e.touches[0];
+      if (t0 && Math.hypot(p.clientX - t0.x, p.clientY - t0.y) > 12) { t0 = null; clearTimeout(syncTimer); }
+    }, { passive: true });
+    b.addEventListener('touchcancel', () => { t0 = null; clearTimeout(syncTimer); }, { passive: true });
+    b.addEventListener('touchend', e => {
+      clearTimeout(syncTimer);
+      const tap = t0 && !syncHeld && Date.now() - t0.at < 500;
+      t0 = null;
+      if (!tap) return;
+      e.preventDefault();   // no click follows, so the tap isn't handled twice
+      syncClick(e);
+    });
   })();
 
   // RedditPZ programs have their own fixed class list, so the library filters don't apply to them.
