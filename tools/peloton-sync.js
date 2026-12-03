@@ -28,14 +28,31 @@
     return;
   }
   // Peloton signs its API calls with a token kept in this page's storage; use it only for calls to Peloton.
-  let token = '';
-  const look = v => { try { const j = JSON.parse(v); const b = j && (j.body || j);
-    return (b && (b.access_token || (b.token && b.token.access_token))) || ''; } catch (e) { return ''; } };
-  [localStorage, sessionStorage].forEach(st => { for (let i = 0; i < st.length && !token; i++) token = look(st.getItem(st.key(i))); });
-  const api = p => {
+  // Peloton keeps its sign-in token in this page's storage, sometimes more than one (an old one can linger next to
+  // the current one, as on a Windows Chrome). Collect them all, unexpired and newest first, and use the first one
+  // Peloton accepts. Tokens are only ever sent to Peloton.
+  const expOf = (j, t) => {
+    if (j && j.expiresAt) return Number(j.expiresAt);
+    try { return JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp || 0; } catch (e) { return 0; }
+  };
+  const found = [];
+  [localStorage, sessionStorage].forEach(st => { for (let i = 0; i < st.length; i++) { try {
+    const j = JSON.parse(st.getItem(st.key(i))), b = j && (j.body || j);
+    const t = b && (b.access_token || (b.token && b.token.access_token));
+    if (t && !found.some(f => f.t === t)) found.push({ t: t, exp: expOf(j, t) });
+  } catch (e) {} } });
+  const nowS = Date.now() / 1000;
+  found.sort((a, b) => ((b.exp > nowS) - (a.exp > nowS)) || (b.exp - a.exp));
+  let token = found.length ? found[0].t : '';
+  const call = (p, t) => {
     const c = new AbortController(); setTimeout(() => c.abort(), 15000);
-    return fetch('https://api.onepeloton.com' + p, { credentials: 'include', headers: token ? { Authorization: 'Bearer ' + token } : {}, signal: c.signal })
-      .then(r => { if (!r.ok) throw new Error(r.status === 401 ? 'Peloton says you are signed out. Sign in on this page and try again.' : 'Peloton answered ' + r.status); return r.json(); });
+    return fetch('https://api.onepeloton.com' + p, { credentials: 'include', headers: t ? { Authorization: 'Bearer ' + t } : {}, signal: c.signal });
+  };
+  const api = async p => {
+    let r = await call(p, token);
+    for (let i = 1; r.status === 401 && i < found.length; i++) { token = found[i].t; r = await call(p, token); }   // try the next token
+    if (!r.ok) throw new Error(r.status === 401 ? 'Peloton says you are signed out. Sign in on this page and try again.' : 'Peloton answered ' + r.status);
+    return r.json();
   };
   const two = n => String(n).padStart(2, '0');
   // "2026-12-01 18:30 (+00:00)": the app and its server read this like the file's own timestamps.
