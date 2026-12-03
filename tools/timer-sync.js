@@ -3,12 +3,14 @@
 // Build with tools/build-timer-sync.sh (writes tools/timer-sync.txt and tools/timer-sync-staging.txt).
 //
 // "Seconds" is your pedaling time from Peloton's performance graph (seconds_since_pedaling_start), which
-// matched the bike's elapsed time within a second in testing, pauses included, so no offset is added.
+// matched the bike's elapsed time within a second in testing, pauses included. LAG adds the seconds that pass
+// between reading it and the timer page starting (about 2 on an iPhone, measured on staging, Dec 3).
 //
 // No percent signs and no line breaks inside strings: Safari decodes % in a javascript: bookmark, and
 // bookmarks drop line breaks.
 (() => {
   const SITE = 'https://sourdoughrides.com';   // the build swaps this for staging in the staging copy
+  const LAG = 2;   // seconds: the lookup and the timer page loading
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;z-index:2147483647;top:12px;left:12px;right:12px;margin:0 auto;max-width:440px;padding:14px 16px;' +
     'background:#fff;color:#111;font:15px/1.45 -apple-system,system-ui,sans-serif;border:2px solid #0d9488;border-radius:12px;' +
@@ -43,7 +45,7 @@
       const ped = g.seconds_since_pedaling_start || [];
       const ridden = ped.length ? ped[ped.length - 1] : 0;
       if (!ridden) throw new Error('Peloton has no ride time yet. Pedal for a few seconds, then tap again.');
-      const at = Math.floor(ridden);
+      const at = Math.floor(ridden) + LAG;
       if (ride.duration && at >= ride.duration) throw new Error('This class is already over.');
       say((ride.title || 'Your class') + ' at ' + mmss(at) + '. Opening the timer…');
       location.href = SITE + '/ride/' + ride.id + '/timer#at=' + at;
