@@ -499,6 +499,12 @@
         <p class="muted" id="sLast"></p>
         <details id="sDetails" class="muted hidden"><summary>Technical details of the last sync</summary><pre id="sOut"></pre></details>
       </div>
+      <div class="card">
+        <h3 style="margin:0 0 6px">No file: sync from Peloton<button type="button" class="hq" onclick="openHelp('pelotonsync')" aria-label="Help" title="How to set it up">?</button></h3>
+        <p style="margin:0 0 8px">Save a bookmark once, then tap it on Peloton's website: it reads your rides and brings them here, no download.</p>
+        <p style="margin:0"><button type="button" onclick="copyBookmarklet(this)">Copy the bookmark</button>
+          <button type="button" class="linkish" style="font-size:14px" onclick="openHelp('pelotonsync')">How to set it up ›</button></p>
+      </div>
     </div>
 
     <!-- sourdoughrides.com pages, shown under our header (sr look) -->
@@ -851,6 +857,7 @@
     const helpAt = new URLSearchParams(location.search).get('help');   // ?help=download opens Help at that topic
     if (helpAt !== null) openHelp(helpAt.replace(/^h-/, '') || undefined);
     prefetch();
+    pelotonHandoff();
   }
   // Loads whichever tab isn't cached yet for the current challenge, quietly in the background.
   function prefetch() {
@@ -1860,17 +1867,60 @@
     rows.forEach(r => { if (disc < 0 || String(r[disc]).trim().toLowerCase() === 'cycling') max = Math.max(max, tsEpoch(r[ts]) || 0); });
     return max;
   }
-  function nothingNew(newest, remembered) {
+  function nothingNew(newest, remembered, fromPeloton) {
     const when = new Date(newest * 1000).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
     $('pSynced').innerHTML = '<div class="row" style="justify-content:space-between"><b>Nothing new to sync</b>' +
       '<button style="font-size:13px;padding:4px 10px" onclick="$(\'pSynced\').classList.add(\'hidden\')">×</button></div>' +
+      (fromPeloton ? '<p style="margin:6px 0">Your newest ride on Peloton is from ' + esc(when) + ', and that\'s already synced.</p>' :
       '<p style="margin:6px 0">The newest ride in this file is from ' + esc(when) + ', and that\'s already synced. Download a fresh file from Peloton' +
-      (remembered ? ', saving it over <b>' + esc(me.rider.pelotonUsername) + '_workouts.csv</b> (choose Replace),' : '') + ' then tap ↻ again.</p>' +
+      (remembered ? ', saving it over <b>' + esc(me.rider.pelotonUsername) + '_workouts.csv</b> (choose Replace),' : '') + ' then tap ↻ again.</p>') +
       '<div class="row"><button class="primary" onclick="window.open(\'https://members.onepeloton.com/profile/workouts\', \'_blank\', \'noopener\')">Open Peloton workouts</button>' +
       (remembered ? '<button onclick="syncTap(true)">Choose another file</button>' : '') +
       '<button class="linkish" style="font-size:14px" onclick="showTab(\'Sync\')">Sync options ›</button></div>';
     $('pSynced').classList.remove('hidden');
     showTab('Progress');
+  }
+
+  // ----- Sync from Peloton (the bookmarklet, tools/peloton-sync.js) -----
+  // The bookmarklet opens this page with the rides in the #fragment (#pz=…&u=<Peloton username>). The fragment
+  // never reaches a server. Take it off the address at once, keep it for this tab until signed in, then sync it
+  // through the same path as a workouts file.
+  const PELOTON_BOOKMARKLET = "javascript:void((()=>{const w=\"https://spinzalot.github.io/redditpz/\",a=document.createElement(\"div\");a.style.cssText=\"position:fixed;z-index:2147483647;top:12px;left:12px;right:12px;margin:0 auto;max-width:440px;padding:14px 16px;background:#fff;color:#111;font:15px/1.45 -apple-system,system-ui,sans-serif;border:2px solid #0d9488;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.3);white-space:pre-wrap\",a.onclick=()=>a.remove(),document.body.appendChild(a);const s=t=>{a.textContent=\"RPZ: \"+t};if(!/(^|\\.)onepeloton\\.com$/.test(location.hostname)){s(\"Open members.onepeloton.com, sign in, then tap this bookmark there. (Tap to close.)\");return}let c=\"\";const b=t=>{try{const e=JSON.parse(t),o=e&&(e.body||e);return o&&(o.access_token||o.token&&o.token.access_token)||\"\"}catch{return\"\"}};[localStorage,sessionStorage].forEach(t=>{for(let e=0;e<t.length&&!c;e++)c=b(t.getItem(t.key(e)))});const d=t=>{const e=new AbortController;return setTimeout(()=>e.abort(),15e3),fetch(\"https://api.onepeloton.com\"+t,{credentials:\"include\",headers:c?{Authorization:\"Bearer \"+c}:{},signal:e.signal}).then(o=>{if(!o.ok)throw new Error(o.status===401?\"Peloton says you are signed out. Sign in on this page and try again.\":\"Peloton answered \"+o.status);return o.json()})},l=t=>String(t).padStart(2,\"0\"),m=t=>{const e=new Date(t*1e3);return e.getUTCFullYear()+\"-\"+l(e.getUTCMonth()+1)+\"-\"+l(e.getUTCDate())+\" \"+l(e.getUTCHours())+\":\"+l(e.getUTCMinutes())+\" (+00:00)\"},x=t=>'\"'+String(t??\"\").replace(/\"/g,'\"\"')+'\"',g=t=>{let e=\"\";for(let o=0;o<t.length;o+=32768)e+=String.fromCharCode.apply(null,t.subarray(o,o+32768));return btoa(e).replace(/\\+/g,\"-\").replace(/\\//g,\"_\").replace(/=+$/,\"\")};(async()=>{try{s(\"Reading your Peloton account\\u2026\");const t=await d(\"/api/me\"),e=\"/api/user/\"+t.id+\"/workouts?joins=peloton.ride,peloton.ride.instructor&limit=100&sort_by=-created&page=\",o=await d(e+0),h=Math.min(o.page_count||1,60);let u=o.data||[];for(let n=1;n<h;n+=4){s(\"Reading your rides\\u2026 \"+Math.min(n*100,o.total||0)+\" of \"+(o.total||\"?\"));const r=[];for(let i=n;i<Math.min(n+4,h);i++)r.push(d(e+i));(await Promise.all(r)).forEach(i=>{u=u.concat(i.data||[])})}const p=[[\"Workout Timestamp\",\"Instructor Name\",\"Length (minutes)\",\"Fitness Discipline\",\"Title\",\"Class Timestamp\"]];if(u.forEach(n=>{const r=n.ride||n.peloton&&n.peloton.ride||{};n.fitness_discipline!==\"cycling\"||!r.original_air_time||!r.duration||!n.start_time||p.push([m(n.start_time),r.instructor&&r.instructor.name||\"\",Math.round(r.duration/60),\"Cycling\",r.title||\"\",m(r.original_air_time)])}),p.length===1)throw new Error(\"No cycling classes found in your Peloton workouts.\");const f=p.map(n=>n.map(x).join(\",\")).join(JSON.parse('\"\\\\n\"'));let y=\"0.\"+g(new TextEncoder().encode(f));if(window.CompressionStream){const n=new Uint8Array(await new Response(new Blob([f]).stream().pipeThrough(new CompressionStream(\"deflate-raw\"))).arrayBuffer());y=\"1.\"+g(n)}s(\"Found \"+(p.length-1)+\" cycling classes. Opening RPZ Challenges\\u2026\"),location.href=w+\"#pz=\"+y+\"&u=\"+encodeURIComponent(t.username||\"\")}catch(t){s((t.name===\"AbortError\"?\"Peloton didn't answer in time. Try again.\":t.message)+\" (Tap to close.)\")}})()})())";   // built by tools/build-bookmarklet.sh
+  (function takeHandoff() {
+    const h = new URLSearchParams(location.hash.slice(1));
+    if (!h.has('pz')) return;
+    try { sessionStorage.setItem('rpzPz', JSON.stringify({ d: h.get('pz'), u: h.get('u') || '' })); } catch (e) {}
+    history.replaceState(null, '', location.pathname + location.search);
+  })();
+  async function unpackHandoff(d) {
+    const m = /^([01])\.([A-Za-z0-9_-]+)$/.exec(d || '');
+    if (!m) throw new Error('That Peloton link is damaged. Tap the bookmark on Peloton again.');
+    const bin = atob(m[2].replace(/-/g, '+').replace(/_/g, '/'));
+    const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
+    if (m[1] === '0') return new TextDecoder().decode(bytes);
+    if (!window.DecompressionStream) throw new Error('This browser is too old to read the Peloton link. Use the workouts file instead.');
+    return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  }
+  async function pelotonHandoff() {
+    let h = null;
+    try { h = JSON.parse(sessionStorage.getItem('rpzPz') || 'null'); sessionStorage.removeItem('rpzPz'); } catch (e) {}
+    if (!h || !me || !me.rider) return;
+    try {
+      const want = String(me.rider.pelotonUsername || '').toLowerCase();
+      if (h.u && want && h.u.toLowerCase() !== want)
+        throw new Error('Those rides are from Peloton account ' + h.u + ', but you\'re signed in here as ' + me.rider.pelotonUsername + '. Nothing was synced.');
+      const text = await unpackHandoff(h.d);
+      const newest = newestRide(text);
+      let last = me.rider.lastRideAt || 0;
+      try { last = Math.max(last, Number(localStorage.getItem(newestKey())) || 0); } catch (e) {}
+      if (newest && newest <= last && !needFullSync()) return nothingNew(newest, false, true);
+      await syncFile(null, true, text);
+    } catch (e) { showError(e); }
+  }
+  function copyBookmarklet(btn) {
+    const done = () => { btn.textContent = 'Copied ✓'; setTimeout(() => { btn.textContent = 'Copy the bookmark'; }, 2000); };
+    if (navigator.clipboard) navigator.clipboard.writeText(PELOTON_BOOKMARKLET).then(done, () => prompt('Copy this:', PELOTON_BOOKMARKLET));
+    else prompt('Copy this:', PELOTON_BOOKMARKLET);
   }
 
   // ----- Trimming the workouts file on the phone before upload -----
