@@ -73,7 +73,7 @@
       const cutoff = full ? 0 : saved - 7 * 86400;
       const base = '/api/user/' + me.id + '/workouts?joins=peloton.ride,peloton.ride.instructor&limit=100&sort_by=-created&page=';
       const first = await api(base + 0);
-      const pages = Math.min(first.page_count || 1, 60);
+      const pages = Math.min(first.page_count || 1, 200)   // up to 20,000 workouts;
       let all = first.data || [];
       const older = r => { const d = r.data || []; return !d.length || d[d.length - 1].start_time < cutoff; };
       if (full) {
