@@ -407,8 +407,12 @@
     .partyCard h2 { margin:8px 0 4px; font-size:22px; }
     .partyCard p { margin:0 0 14px; color:var(--muted); }
     .partyCard .row { justify-content:center; }
-    @media (prefers-reduced-motion: reduce) { td.cell.pop { animation:none; box-shadow:0 0 0 3px rgba(63,207,156,.7); }
-                                              .partyCard { transition:none; } }
+    /* Reduce Motion: nothing moves or flies; the tile glows and a ✨ fades in and out, and cards fade in. */
+    .sparkle { position:absolute; right:2px; bottom:0; font-size:16px; pointer-events:none; opacity:0; animation:sparkle 2.4s ease-in-out; }
+    @keyframes sparkle { 0%, 100% { opacity:0; } 30%, 70% { opacity:1; } }
+    @keyframes glow { 0%, 100% { box-shadow:0 0 0 0 rgba(63,207,156,0); } 25%, 60% { box-shadow:0 0 0 4px rgba(63,207,156,.75), 0 0 14px 4px rgba(63,207,156,.45); } }
+    @media (prefers-reduced-motion: reduce) { td.cell.pop { animation:glow 2.4s ease-in-out; }
+                                              .partyCard, .partyCard.show { transform:translateX(-50%); transition:opacity .6s ease-in; } }
   </style>
 </head>
 <body>
@@ -2046,8 +2050,8 @@
   //   a week, weekday, length row or type column that just filled up gets a confetti shower and a card;
   //   a finished challenge gets fireworks, a card and a 🏆 in the challenge picker.
   // Gray checks you add by hand count the same as ride-matched ones: long-pressing a day celebrates at once,
-  // and finishing a week or the program counts both kinds. Off in Settings › Classes; with
-  // Reduce Motion on, the cards still show but nothing flies. Android phones also buzz.
+  // and finishing a week or the program counts both kinds. Off in Settings › Classes. With Reduce Motion on,
+  // nothing moves: new tiles glow with a fading ✨ and cards fade in. Android phones also buzz.
   const partyPending = new Set();
   function partyOn() { try { return localStorage.getItem('rpzParty') !== 'off'; } catch (e) { return true; } }
   function setParty(on) { try { localStorage.setItem('rpzParty', on ? 'on' : 'off'); } catch (e) {} }
@@ -2108,6 +2112,10 @@
     tiles.slice(0, 12).forEach((td, i) => setTimeout(() => {
       td.classList.remove('pop'); void td.offsetWidth; td.classList.add('pop');
       if (move) burstAt(td, 36);
+      else {   // Reduce Motion: a ✨ that fades in and out in the tile's corner
+        const sp = document.createElement('span'); sp.className = 'sparkle'; sp.textContent = '✨'; sp.setAttribute('aria-hidden', 'true');
+        td.appendChild(sp); setTimeout(() => sp.remove(), 2500);
+      }
     }, 180 * i));
     if (!tiles.length && move && (d.fresh.length || d.unknown)) burstAt(null, 60);
     buzz([25, 40, 25]);
