@@ -8,6 +8,11 @@
 // link's #fragment, which browsers never send to any server. The app then syncs them exactly as it
 // would a downloaded workouts file.
 //
+// Only what's new: it remembers the newest ride it handed over (rpzSyncedTo, in Peloton's own storage
+// in this browser) and next time reads newest-first only back to a week before that. It reads the
+// whole history the first time, or when the page address has #rpzfull (the app's "full sync" button
+// opens Peloton that way when a changed challenge means older rides may now count).
+//
 // No percent signs anywhere in this file: Safari decodes them in a javascript: bookmark.
 (() => {
   const APP = 'https://spinzalot.github.io/redditpz/';
@@ -44,15 +49,30 @@
     try {
       say('Reading your Peloton account…');
       const me = await api('/api/me');
+      const KEY = 'rpzSyncedTo:' + me.id;
+      let saved = 0;
+      try { saved = Number(localStorage.getItem(KEY)) || 0; } catch (e) {}
+      const full = /rpzfull/.test(location.hash) || !saved;
+      const cutoff = full ? 0 : saved - 7 * 86400;
       const base = '/api/user/' + me.id + '/workouts?joins=peloton.ride,peloton.ride.instructor&limit=100&sort_by=-created&page=';
       const first = await api(base + 0);
       const pages = Math.min(first.page_count || 1, 60);
       let all = first.data || [];
-      for (let p = 1; p < pages; p += 4) {   // four pages at a time
-        say('Reading your rides… ' + Math.min(p * 100, first.total || 0) + ' of ' + (first.total || '?'));
-        const batch = [];
-        for (let q = p; q < Math.min(p + 4, pages); q++) batch.push(api(base + q));
-        (await Promise.all(batch)).forEach(r => { all = all.concat(r.data || []); });
+      const older = r => { const d = r.data || []; return !d.length || d[d.length - 1].start_time < cutoff; };
+      if (full) {
+        for (let p = 1; p < pages; p += 4) {   // the whole history, four pages at a time
+          say('Reading all your rides… ' + Math.min(p * 100, first.total || 0) + ' of ' + (first.total || '?'));
+          const batch = [];
+          for (let q = p; q < Math.min(p + 4, pages); q++) batch.push(api(base + q));
+          (await Promise.all(batch)).forEach(r => { all = all.concat(r.data || []); });
+        }
+      } else {
+        for (let p = 1, last = first; p < pages && !older(last); p++) {   // newest first, until past the cutoff
+          say('Reading your newest rides… page ' + (p + 1));
+          last = await api(base + p);
+          all = all.concat(last.data || []);
+        }
+        all = all.filter(w => w.start_time >= cutoff);
       }
       const rows = [['Workout Timestamp', 'Instructor Name', 'Length (minutes)', 'Fitness Discipline', 'Title', 'Class Timestamp']];
       all.forEach(w => {
@@ -61,15 +81,17 @@
         rows.push([stamp(w.start_time), (ride.instructor && ride.instructor.name) || '', Math.round(ride.duration / 60), 'Cycling',
           ride.title || '', stamp(ride.original_air_time)]);
       });
-      if (rows.length === 1) throw new Error('No cycling classes found in your Peloton workouts.');
+      if (rows.length === 1 && full) throw new Error('No cycling classes found in your Peloton workouts.');
+      const newest = all.reduce((m, w) => w.fitness_discipline === 'cycling' ? Math.max(m, w.start_time || 0) : m, 0);
       const csv = rows.map(r => r.map(cell).join(',')).join(JSON.parse('"\\n"'));   // a line break made at run time: the minifier would put a real one here, and bookmarks drop those
       let data = '0.' + b64url(new TextEncoder().encode(csv));
       if (window.CompressionStream) {   // about a sixth the size
         const z = new Uint8Array(await new Response(new Blob([csv]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
         data = '1.' + b64url(z);
       }
-      say('Found ' + (rows.length - 1) + ' cycling classes. Opening RPZ Challenges…');
-      location.href = APP + '#pz=' + data + '&u=' + encodeURIComponent(me.username || '');
+      say((full ? 'Found ' + (rows.length - 1) + ' cycling classes.' : (rows.length - 1) + ' recent cycling classes.') + ' Opening RPZ Challenges…');
+      try { if (newest > saved) localStorage.setItem(KEY, String(newest)); } catch (e) {}
+      location.href = APP + '#pz=' + data + '&f=' + (full ? 1 : 0) + '&from=' + cutoff + '&u=' + encodeURIComponent(me.username || '');
     } catch (e) {
       say((e.name === 'AbortError' ? 'Peloton didn\'t answer in time. Try again.' : e.message) + ' (Tap to close.)');
     }
