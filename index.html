@@ -1831,9 +1831,11 @@
 
   // ----- The ↻ button: sync in a tap or two -----
   // Chrome and Edge on a computer remember the workouts file itself (File System Access API, handle kept in
-  // IndexedDB), so a tap re-reads it. Everywhere else (iPhone, Firefox) a tap opens the file picker. Either way
+  // IndexedDB), so a tap re-reads it. Everywhere else (iPhone, Android, Firefox) a tap opens the file picker. Either way
   // the newest ride inside the file decides: newer than the last sync -> sync now; otherwise say so.
-  const CAN_REMEMBER = typeof window.showOpenFilePicker === 'function';
+  // Remembering the file is for computers. Newer Chrome on Android also offers showOpenFilePicker, but there a tap
+  // on ↻ flashed and did nothing, so Android always uses the plain file picker (as Choose File does).
+  const CAN_REMEMBER = typeof window.showOpenFilePicker === 'function' && !/Android/i.test(navigator.userAgent);
   const newestKey = () => 'rpzFileNewest:' + me.rider.pelotonUsername;
   function syncIconState(st) {
     const b = $('syncIcon'); b.classList.toggle('spin', st === 'spin'); b.classList.toggle('ok', st === 'ok');
