@@ -425,6 +425,18 @@
     .forDesk { display:none; } .forTouch { display:block; }
     @media (hover:hover) and (pointer:fine) { .forDesk { display:block; } .forTouch { display:none; } }
     #syncIcon::after { content:''; position:absolute; inset:-4px; border-radius:50%; }   /* invisible ring: a 46px touch target around the 38px ↻ */
+    /* Share picture (prototype) */
+    .shareBtn { font-size:13px; padding:4px 10px; margin-left:auto; margin-right:6px; }
+    .brag { position:absolute; left:-10000px; top:0; width:420px; background:#fff; padding:16px 14px 10px; font-family:inherit; color:var(--ink); }
+    .bragHead { border-bottom:1px solid var(--line); padding-bottom:10px; }
+    .bragTitle { font-size:19px; font-weight:700; line-height:1.3; }
+    .bragSub { font-size:13px; color:var(--muted); margin-top:3px; }
+    .bragCount { font-size:15px; font-weight:700; margin-top:6px; } .bragCount span { color:#8e8e93; font-weight:600; }
+    .brag table.grid { margin-top:8px; }
+    .bragFoot { font-size:11px; color:#a1a1a6; text-align:center; margin-top:8px; }
+    .bragView { position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; }
+    .bragBox { background:#fff; border-radius:14px; padding:14px; max-width:min(480px, 94vw); max-height:92vh; overflow:auto; }
+    .bragBox img { width:100%; display:block; border:1px solid var(--line); border-radius:8px; }
   </style>
 </head>
 <body>
@@ -1470,7 +1482,8 @@
     const legend = '<span class="zs">' + ZONE_COLORS.map(c => '<span style="flex:1;background:' + c + '"></span>').join('') + '</span>';
     const zonesOn = showZones && !buddyOn;
     return '<div class="titleRow"><div class="big">' + p.done + '/' + p.total + ' <span style="color:#8e8e93;font-weight:600">(' + pct + '%)</span>' +
-      otherNote(p) + '</div><div class="seg tshow">' +
+      otherNote(p) + '</div>' + (me && me.admin ? '<button type="button" class="shareBtn" onclick="shareBrag(this)" title="Share a picture of your progress">Share</button>' : '') +
+      '<div class="seg tshow">' +
       (cal && ZONES ? '<button type="button" class="' + (zonesOn ? 'on' : '') + '" title="Each class\'s time in each power zone" onclick="tileMode(\'zones\')">' + legend + 'Zones</button>' : '') +
       '<button type="button" class="' + (buddyOn ? 'on' : '') + '" title="Who else still needs each class" onclick="tileMode(\'buddies\')">👥<span class="tlab"> Buddies</span></button>' +
       '</div></div>';
@@ -1566,6 +1579,7 @@
   // A weekday shows its streak from 2 such weeks on. No counts or fractions anywhere: only what's achieved shows.
   function progressMarks(p, ch, weeks, slots) {
     const weeksDone = new Set(), streak = new Set();
+    if (p.total && p.done === p.total) return { weeks: weeksDone, streak: streak };   // all done: the 🏆 says it; marks on every row would only add noise
     weeks.forEach(w => { const cs = p.classes.filter(c => c.week === w); if (cs.length && cs.every(c => c.done)) weeksDone.add(w); });
     const today = new Date(); today.setHours(23, 59, 59, 999);
     slots.forEach(d => {
@@ -1580,8 +1594,8 @@
     return { weeks: weeksDone, streak: streak };
   }
   // The hairline around a finished week is drawn over the table (its cells sit apart, so a row border can't do it).
-  function drawWeekLines() {
-    const box = $('pSummary');
+  function drawWeekLines(box) {
+    box = box || $('pSummary');
     box.querySelectorAll('.wkLine').forEach(e => e.remove());
     const rows = box.querySelectorAll('table.grid.cal tr[data-wkdone]');
     if (!rows.length) return;
@@ -1595,6 +1609,88 @@
     });
   }
   addEventListener('resize', () => { if ($('pSummary').querySelector('tr[data-wkdone]')) drawWeekLines(); });
+
+  // ----- Share: a picture of your grid (prototype, admins only) -----
+  // The picture is the grid exactly as the app draws it (gray hand checks, ↺, repeat counts, week outlines,
+  // 🔥 weekdays), minus what's only on screen for the moment (a selection, buddy badges, note icons), at a fixed
+  // width so it looks the same from any phone. A slim header names the best achievement: 🏆 only for finishing.
+  function bragHeadline(p) {
+    const prog = !!(p.challenge && p.challenge.kind === 'Program' && p.classes.some(c => c.week));
+    const kind = prog ? 'Program' : 'Challenge';
+    if (p.total && p.done === p.total) return '🏆 ' + kind + ' complete';
+    const parts = [];
+    if (prog) {
+      const ch = me.challenges.find(c => c.id === $('cChallenge').value) || {};
+      const weeks = [...new Set(p.classes.filter(c => c.week).map(c => c.week))];
+      const slots = [...new Set(p.classes.filter(c => c.week).map(c => c.slot))].sort((a, b) => DAY_ORDER.indexOf(a) - DAY_ORDER.indexOf(b));
+      const m = progressMarks(p, ch, weeks, slots);
+      if (m.weeks.size) parts.push('✓ ' + m.weeks.size + (m.weeks.size === 1 ? ' week' : ' weeks') + ' complete');
+      if (m.streak.size) {
+        const days = [...m.streak].map(d => (DAY_PLURAL[d] || d).replace(/s$/, ''));
+        parts.push('🔥 Every ' + (days.length > 1 ? days.slice(0, -1).join(', ') + ' and ' + days[days.length - 1] : days[0]));
+      }
+    } else {
+      const all = cs => cs.length > 0 && cs.every(c => c.done);
+      p.lengths.forEach(l => { if (all(p.classes.filter(c => c.len === l))) parts.push('✓ All ' + l + ' min classes'); });
+      p.types.forEach(t => { if (all(p.classes.filter(c => c.type === t))) parts.push('✓ All ' + (TYPE_SHORT[t] || t) + ' classes'); });
+      if (parts.length > 2) parts.splice(2, parts.length, '+' + (parts.length - 2) + ' more');
+    }
+    return parts.length ? parts.join(' · ') : p.done + ' of ' + p.total + (prog ? ' rides' : ' classes');
+  }
+  function loadScript(src) {
+    return new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = () => no(new Error('Couldn\'t load the picture maker. Check your connection and try again.')); document.head.appendChild(sc); });
+  }
+  async function bragCanvas() {
+    const p = progress, table = $('pSummary').querySelector('table.grid');
+    if (!table) throw new Error('Open a program or challenge first.');
+    const when = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    const card = document.createElement('div');
+    card.className = 'brag';
+    card.innerHTML = '<div class="bragHead"><div class="bragTitle">' + esc(bragHeadline(p)) + '</div>' +
+      '<div class="bragSub">' + esc((p.challenge && p.challenge.name) || '') + ' · ' + esc(me.rider.pelotonUsername) + ' · ' + esc(when) + '</div>' +
+      '<div class="bragCount">' + p.done + '/' + p.total + ' <span>(' + (p.total ? Math.floor(100 * p.done / p.total) : 0) + '%)</span></div></div>';
+    const t = table.cloneNode(true);
+    t.querySelectorAll('.sel, .insel, .today').forEach(e => e.classList.remove('sel', 'insel', 'today'));
+    t.querySelectorAll('.bud, .notec').forEach(e => e.remove());
+    t.querySelectorAll('[onclick]').forEach(e => e.removeAttribute('onclick'));
+    card.appendChild(t);
+    card.insertAdjacentHTML('beforeend', '<div class="bragFoot">RPZ Challenges · #redditPZ</div>');
+    document.body.appendChild(card);
+    try {
+      drawWeekLines(card);
+      if (!window.html2canvas) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+      return await html2canvas(card, { scale: 2, backgroundColor: '#ffffff', logging: false });
+    } finally { card.remove(); }
+  }
+  async function shareBrag(btn) {
+    const label = btn.textContent; btn.disabled = true; btn.textContent = 'Making…';
+    try {
+      const canvas = await bragCanvas();
+      const blob = await new Promise(ok => canvas.toBlob(ok, 'image/png'));
+      const name = ((progress.challenge && progress.challenge.name) || 'rpz').replace(/[^A-Za-z0-9]+/g, '-') + '.png';
+      const file = new File([blob], name, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] }) && matchMedia('(pointer:coarse)').matches) {
+        try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') throw e; }
+      } else bragSave(canvas, blob, name);
+    } catch (e) { showError(e); }
+    finally { btn.disabled = false; btn.textContent = label; }
+  }
+  function bragSave(canvas, blob, name) {   // computers: preview with Download and Copy image
+    document.querySelectorAll('.bragView').forEach(e => e.remove());
+    const v = document.createElement('div'); v.className = 'bragView';
+    v.innerHTML = '<div class="bragBox"><img alt="Your progress picture"><div class="row" style="justify-content:center;margin-top:10px">' +
+      '<button type="button" class="bCopy">Copy image</button><a class="bDl" download><button type="button" class="primary">Download</button></a>' +
+      '<button type="button" class="bX">Close</button></div></div>';
+    const url = URL.createObjectURL(blob);
+    v.querySelector('img').src = url; v.querySelector('.bDl').href = url; v.querySelector('.bDl').download = name;
+    v.querySelector('.bX').onclick = () => { v.remove(); URL.revokeObjectURL(url); };
+    v.onclick = e => { if (e.target === v) v.querySelector('.bX').onclick(); };
+    v.querySelector('.bCopy').onclick = async e => {
+      try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); e.target.textContent = 'Copied ✓'; }
+      catch (err) { e.target.textContent = 'Copy not allowed here'; }
+    };
+    document.body.appendChild(v);
+  }
 
   // ----- Long press (phones) / right-click (computers) -----
   let suppressClick = false;
