@@ -108,6 +108,7 @@
     /* Quiet progress marks, kept to the margins so the tiles read as before: a finished week gets a hairline
        outline and a ✓ on its label; a weekday done every week so far gets a green header with a small flame. */
     .grid.cal th.wkDone, .grid.cal th.streak { color:var(--done); }
+    .grid th.full { color:var(--done); }   /* library: a length row or type column with every shown class done */
     .grid.cal th.streak .fl { font-size:11px; margin-left:1px; }
     .wkLine { position:absolute; pointer-events:none; border:1px solid rgba(46,125,50,.45); border-radius:11px; }
     .grid.cal td.cell.complete, .grid.cal td.cell.other { font-size:18px; }
@@ -1638,10 +1639,15 @@
     let h = titleRow(p, pct, false) +
             '<div class="bar"><div style="width:' + pct + '%"></div></div>' + buddyRow() +
             '<div class="muted">' + (p.total - p.done) + ' to go. Tap a cell, row or column to see its classes.<button type="button" class="hq" onclick="event.stopPropagation(); event.preventDefault(); openHelp(\'tiles\')" aria-label="Help" title="Help">?</button></div>';
-    const hd = (key, label, tip) => '<th class="pick' + (selCell === key ? ' sel' : '') + '" title="' + tip + '" onclick="pickGroup(\'' + key + '\')">' + label + '</th>';
-    h += '<table class="grid"><tr>' + hd('ALL', 'min', 'All classes') + p.types.map(t => hd('T:' + t, esc(TYPE_SHORT[t] || t), 'All ' + esc(t) + ' classes')).join('') + '</tr>';
+    const hd = (key, label, tip, full) => '<th class="pick' + (full ? ' full' : '') + (selCell === key ? ' sel' : '') + '" title="' + tip + (full ? ': all done' : '') +
+                                         '" onclick="pickGroup(\'' + key + '\')">' + (full ? '✓' : '') + label + '</th>';
+    // A length row or type column whose shown classes are all done gets a green ✓ heading (classes hidden by the
+    // filters don't count against it). Quiet on purpose: the cells already show their counts.
+    const allDone = cs => cs.length > 0 && cs.every(c => c.done);
+    h += '<table class="grid"><tr>' + hd('ALL', 'min', 'All classes') +
+         p.types.map(t => hd('T:' + t, esc(TYPE_SHORT[t] || t), 'All ' + esc(t) + ' classes', allDone(p.classes.filter(c => c.type === t)))).join('') + '</tr>';
     p.lengths.forEach(len => {
-      h += '<tr>' + hd('L:' + len, len, 'All ' + len + ' min classes');
+      h += '<tr>' + hd('L:' + len, len, 'All ' + len + ' min classes', allDone(p.classes.filter(c => c.len === len)));
       p.types.forEach(t => {
         const cs = p.classes.filter(c => c.len === len && c.type === t);
         if (!cs.length) { h += '<td class="empty">–</td>'; return; }
