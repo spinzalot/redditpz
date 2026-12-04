@@ -57,10 +57,21 @@
     const c = new AbortController(); setTimeout(() => c.abort(), 15000);
     return fetch('https://api.onepeloton.com' + p, { credentials: 'include', headers: t ? { Authorization: 'Bearer ' + t } : {}, signal: c.signal });
   };
+  // Peloton's servers sometimes answer 500 (or 502, 503, 429) for a moment: wait and ask again, twice, before
+  // giving up, and then say what was being read so a blip can be told from a real problem.
+  const wait = ms => new Promise(ok => setTimeout(ok, ms));
+  let doing = 'your Peloton account';
   const api = async p => {
-    let r = await call(p, token);
-    for (let i = 1; r.status === 401 && i < found.length; i++) { token = found[i].t; r = await call(p, token); }   // try the next token
-    if (!r.ok) throw new Error(r.status === 401 ? 'Peloton says you are signed out. Sign in on this page and try again.' : 'Peloton answered ' + r.status);
+    let r = null;
+    for (let tries = 0; ; tries++) {
+      r = await call(p, token);
+      for (let i = 1; r.status === 401 && i < found.length; i++) { token = found[i].t; r = await call(p, token); }   // try the next token
+      if (!(r.status >= 500 || r.status === 429) || tries >= 2) break;
+      await wait(tries ? 3000 : 1000);
+    }
+    if (r.status === 401) throw new Error('Peloton says you are signed out. Sign in on this page and try again.');
+    if (!r.ok) throw new Error('Peloton answered ' + r.status + ' while reading ' + doing + (r.status >= 500 ?
+      '. That\'s a problem on Peloton\'s side: try again in a few minutes, or sync with your workouts file.' : '.'));
     return r.json();
   };
   const two = n => String(n).padStart(2, '0');
@@ -101,6 +112,7 @@
       const full = /rpzfull/.test(location.hash) || !saved;
       const cutoff = full ? 0 : saved - 7 * 86400;
       const base = '/api/user/' + me.id + '/workouts?joins=peloton.ride,peloton.ride.instructor&limit=100&sort_by=-created&page=';
+      doing = 'your newest rides';
       const first = await api(base + 0);
       const pages = Math.min(first.page_count || 1, 200)   // up to 20,000 workouts;
       let all = first.data || [];
@@ -108,6 +120,7 @@
       if (full) {
         for (let p = 1; p < pages; p += 4) {   // the whole history, four pages at a time
           say('Reading all your rides… ' + Math.min(p * 100, first.total || 0) + ' of ' + (first.total || '?'));
+          doing = 'your rides (pages ' + (p + 1) + ' to ' + Math.min(p + 4, pages) + ' of ' + pages + ')';
           const batch = [];
           for (let q = p; q < Math.min(p + 4, pages); q++) batch.push(api(base + q));
           (await Promise.all(batch)).forEach(r => { all = all.concat(r.data || []); });
@@ -115,6 +128,7 @@
       } else {
         for (let p = 1, last = first; p < pages && !older(last); p++) {   // newest first, until past the cutoff
           say('Reading your newest rides… page ' + (p + 1));
+          doing = 'your newest rides (page ' + (p + 1) + ')';
           last = await api(base + p);
           all = all.concat(last.data || []);
         }
