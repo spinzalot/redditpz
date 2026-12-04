@@ -24,7 +24,10 @@
 <div id="helpContent">
 
 <details id="h-new" data-k="new, changes, updates, release notes, latest, changelog"><summary>What's new</summary><div class="hb">
-<details class="wn" name="whatsnew" open><summary>Thu, Dec 3</summary><ul>
+<details class="wn" name="whatsnew" open><summary>Fri, Dec 4</summary><ul>
+  <li><b>Your power on ride graphs, no Strava needed:</b> turn on <b>Saved power</b> in Settings ⚙ and Rides Sync saves the power, cadence and heart rate of your last 5 classes straight from Peloton. Tap <b>Graph ⚡</b> on one of those classes to see your ride over its target zones, then Copy or Share it. Off until you turn it on; turning it off deletes your saved rides.</li>
+</ul></details>
+<details class="wn" name="whatsnew"><summary>Thu, Dec 3</summary><ul>
   <li>Fixed: on some phones a quick tap on <b>↻</b> did nothing and only a firmer press worked. Quick taps count now, and the button is easier to hit.</li>
   <li><b>Programs and challenges</b> now have their own sections in the menu at the top, and the app calls each by its name: "Program complete!" or "Challenge complete!".</li>
   <li><b>Library grids:</b> a length row or type column you've finished gets a green ✓ heading.</li>
@@ -192,6 +195,7 @@
   </ul>
   <p>A box says it's reading your rides, then this app opens and syncs. Your newest rides show as usual.</p>
   <p><b>Fast after the first time:</b> the first tap in a browser reads your whole history. After that it reads only rides since your last sync. When a program or challenge changes and older rides may count, the app asks for one full read: tap <b>Open Peloton for a full sync</b>, then the bookmark again.</p>
+  <p><b>Saved power:</b> with it on (Settings ⚙ › Saved power), Rides Sync also saves the power, cadence and heart rate of your newest 5 classes, for Graph ⚡. It adds a few seconds the first time and only reads rides it hasn't saved yet after that. Turn it on from that setting's <b>Open Peloton</b> button, so the bookmark knows.</p>
   <p>Already saved it as "RPZ sync"? It still works; the name is just a label.</p>
   <ul>
     <li>Use Peloton's website in a browser, not the Peloton app.</li>
@@ -241,8 +245,13 @@
   </ul>
 </div></details>
 
-<details id="h-graphs" data-k="graph, chart, power, watts, ftp, strava, heart rate, hr, max hr, zones, cadence, rpm, stats, np, output, tss, share, copy, overlay, tall, taller, bigger, height, larger strips, smooth, smoothing, raw, jitter, noisy, zone 7, zone 6, scale, erg, auto resistance, target line, pick ride, which ride, earlier ride, repeat, ambiguous, private, privacy, hide numbers, watts, lock"><summary>Ride graphs and Strava power</summary><div class="hb">
-  <p>Connect Strava in Settings ⚙ › Strava, then tap <b>Graph</b> on a class you've ridden.</p>
+<details id="h-graphs" data-k="saved power, peloton power, no strava, without strava, last 5, my power, graph ⚡, lightning, graph, chart, power, watts, ftp, strava, heart rate, hr, max hr, zones, cadence, rpm, stats, np, output, tss, share, copy, overlay, tall, taller, bigger, height, larger strips, smooth, smoothing, raw, jitter, noisy, zone 7, zone 6, scale, erg, auto resistance, target line, pick ride, which ride, earlier ride, repeat, ambiguous, private, privacy, hide numbers, watts, lock"><summary>Ride graphs and your power</summary><div class="hb">
+  <p>Tap <b>Graph ⚡</b> on a class you've ridden to see your power over its target zones. Your power comes from either:</p>
+  <ul>
+    <li><b>Saved power</b> (no Strava needed): turn it on in Settings ⚙ › Saved power, tap <b>Open Peloton</b> there, and tap your <b>Rides Sync</b> bookmark once. From then on, every Rides Sync saves the power, cadence and heart rate of your last 5 classes, with your FTP for each, so the zones line up on their own. Older rides drop off as new ones are saved.</li>
+    <li><b>Strava:</b> connect it in Settings ⚙ › Strava for any ride you've posted there.</li>
+  </ul>
+  <p>The app uses a saved ride first, then Strava. With neither, <b>Graph</b> copies the class's graph without your power.</p>
   <ul>
     <li><b>⚡ Pwr</b> draws your ride over the class's target zones. Set your <b>FTP</b> so the zones line up with you.</li>
     <li><b>❤️ HR</b> and <b>🌀 RPM</b> (cadence) add strips under the graph on the same timeline. Enter your <b>Max HR</b> to shade Peloton's five heart-rate zones (65 / 75 / 85 / 95% of max). Each switch is remembered on your device; a switch is grayed out if that ride has no such data.</li>
@@ -251,8 +260,8 @@
     <li><b>🔒 Private</b> (on until you turn it off) hides your power and heart-rate numbers: the watts on the zone lines, your power, NP and output, and your average HR. Your traces, TSS, time in each zone and cadence still show, so you can share how you rode without giving away your FTP. Turn it off to show every number. What you see is what Copy and Share send.</li>
     <li><b>Reading the zones:</b> every zone is drawn the same height, so the graph shows which zone you were in, not a watts scale. Zone 6 covers twice the watts of Zones 3–5, so a climb there covers more watts. Zone 7 has no top: anything in the red band is on target, and the target line sits where auto-resistance holds a Zone 7 effort (about 160% of FTP). Efforts well above that run flat along the top.</li>
     <li>Rode the class more than once? Pick which ride at the top: every ride is listed, newest first (up to 20). "(ambiguous)" beside it means Peloton has another class with the same title and air time, so some of those rides may be of the other one.</li>
-    <li><b>View on Strava</b> opens that activity on Strava.</li>
-    <li>Only you ever see your Strava data, and your rides aren't stored.</li>
+    <li><b>View on Strava</b> or <b>View on Peloton</b> opens that ride where it came from.</li>
+    <li>Only you ever see your power. Strava rides aren't stored; saved power keeps only your last 5 rides, and only while it's on.</li>
   </ul>
 </div></details>
 
@@ -297,19 +306,20 @@
   </ul>
 </div></details>
 
-<details id="h-settings" data-k="gear, ⚙, preferences, options, retired, program rides, discord id, strava, sign out, admin"><summary>Settings</summary><div class="hb">
+<details id="h-settings" data-k="gear, ⚙, preferences, options, retired, program rides, discord id, strava, saved power, peloton power, sign out, admin"><summary>Settings</summary><div class="hb">
   <ul>
     <li><b>Classes:</b> include Peloton program rides, and retired classes you've done.</li>
     <li><b>Ride notes:</b> which kinds of notes to show.</li>
     <li><b>Buddies:</b> who can see you, your Discord ID, and your friends.</li>
     <li><b>Strava:</b> connect or disconnect.</li>
+    <li><b>Saved power:</b> save the power from your last 5 Peloton rides for Graph ⚡ (off until you turn it on; off deletes them).</li>
     <li><b>Account:</b> your sign-in methods and Sign out.</li>
     <li><b>Admin</b> (app admins only): who has connected Strava or signed in with Discord or Google. Tap a color to pick a list (newest 10 show first), search any part of a Peloton username, and tap 📅 to show the date each rider joined. With dates on, names are newest first; with dates off, A–Z. <b>Show usage</b> reports requests, riders and database reads and writes per day and per feature; <b>Import from Cloudflare</b> adds Cloudflare's own daily totals for the last 30 days.</li>
   </ul>
 </div></details>
 
-<details id="h-privacy" data-k="privacy, data, stored, delete, remove, who sees, strava data, admins"><summary>Your data and privacy</summary><div class="hb">
-  <p>The app keeps your sign-in, your Peloton username, your rides of program and challenge classes, and your choices in the app. It never stores your Strava rides, and only you see your Strava data. App admins can see which Peloton usernames have connected Strava and which sign-in services they use, but nothing from Strava itself. No ads, no tracking, nothing sold: just daily usage counts (no ride data) to plan running costs.</p>
+<details id="h-privacy" data-k="privacy, data, stored, delete, remove, who sees, strava data, saved power, power data, admins"><summary>Your data and privacy</summary><div class="hb">
+  <p>The app keeps your sign-in, your Peloton username, your rides of program and challenge classes, and your choices in the app. If you turn on Saved power, it also keeps the power, cadence and heart rate of your last 5 rides, seen only by you and deleted when you turn it off. It never stores your Strava rides, and only you see your Strava data. App admins can see which Peloton usernames have connected Strava and which sign-in services they use, but nothing from Strava itself. No ads, no tracking, nothing sold: just daily usage counts (no ride data) to plan running costs.</p>
   <p><a href="privacy.html" target="_blank" rel="noopener">Read the full privacy page</a></p>
 </div></details>
 

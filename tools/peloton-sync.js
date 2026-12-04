@@ -13,6 +13,12 @@
 // whole history the first time, or when the page address has #rpzfull (the app's "full sync" button
 // opens Peloton that way when a changed challenge means older rides may now count).
 //
+// Saved power (only for riders who turn it on in the app's Settings, off by default): the app's "turn on" link opens
+// Peloton with #rpzpower=1, which this remembers here (rpzPower, in Peloton's own storage in this browser); #rpzpower=0
+// forgets it. While on, each sync also reads the power, cadence and heart rate (one reading per 5 seconds of pedaling
+// time) and the FTP of your newest 5 classes it hasn't handed over yet (rpzPowerSent), and adds them to the link
+// as &pw=. The app saves them only while the setting is on; its server refuses them otherwise.
+//
 // No percent signs anywhere in this file: Safari decodes them in a javascript: bookmark.
 (() => {
   const APP = 'https://spinzalot.github.io/redditpz/';
@@ -61,6 +67,26 @@
   const cell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
   const b64url = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
     return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const pack = async text => {   // "1." + deflated, or "0." + plain where the browser can't compress
+    if (!window.CompressionStream) return '0.' + b64url(new TextEncoder().encode(text));
+    return '1.' + b64url(new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()));
+  };
+  const STEP = 5;
+  // One class's power, cadence and heart rate, one reading per STEP seconds of pedaling time, and the FTP used.
+  const powerOf = async (w, rideId, meFtp) => {
+    const [g, d] = await Promise.all([api('/api/workout/' + w.id + '/performance_graph?every_n=' + STEP),
+      api('/api/workout/' + w.id).catch(() => ({}))]);
+    const secs = g.seconds_since_pedaling_start || [], n = secs.length ? Math.round(secs[secs.length - 1] / STEP) + 1 : 0;
+    const series = slug => {
+      const m = (g.metrics || []).find(x => x.slug === slug), v = (m && m.values) || [];
+      if (!v.length) return [];
+      const out = new Array(n).fill(0);
+      secs.forEach((t, i) => { const k = Math.round(t / STEP); if (k >= 0 && k < n && v[i] != null) out[k] = Math.round(v[i]); });
+      return out;
+    };
+    const ftp = (d.ftp_info && d.ftp_info.ftp) || meFtp || 0;
+    return { w: w.id, c: rideId, at: w.start_time, ftp: Math.round(ftp), s: STEP, p: series('output'), h: series('heart_rate'), r: series('cadence') };
+  };
 
   (async () => {
     try {
@@ -101,14 +127,41 @@
       if (rows.length === 1 && full) throw new Error('No cycling classes found in your Peloton workouts.');
       const newest = all.reduce((m, w) => w.fitness_discipline === 'cycling' ? Math.max(m, w.start_time || 0) : m, 0);
       const csv = rows.map(r => r.map(cell).join(',')).join(JSON.parse('"\\n"'));   // a line break made at run time: the minifier would put a real one here, and bookmarks drop those
-      let data = '0.' + b64url(new TextEncoder().encode(csv));
-      if (window.CompressionStream) {   // about a sixth the size
-        const z = new Uint8Array(await new Response(new Blob([csv]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
-        data = '1.' + b64url(z);
+      const data = await pack(csv);   // compressed: about a sixth the size
+
+      // Saved power, when the rider has turned it on (see the top of this file).
+      const PKEY = 'rpzPower:' + me.id, SENT = 'rpzPowerSent:' + me.id;
+      let powerOn = false, sent = [];
+      try {
+        const want = /rpzpower=([01])/.exec(location.hash);
+        if (want && want[1] === '1') { localStorage.setItem(PKEY, '1'); localStorage.removeItem(SENT); }
+        if (want && want[1] === '0') { localStorage.removeItem(PKEY); localStorage.removeItem(SENT); }
+        powerOn = localStorage.getItem(PKEY) === '1';
+        sent = JSON.parse(localStorage.getItem(SENT) || '[]');
+      } catch (e) {}
+      let pw = '';
+      if (powerOn) {
+        const seen = new Set(), picks = [];
+        (first.data || []).concat(all).forEach(w => {
+          const ride = w.ride || (w.peloton && w.peloton.ride) || {};
+          if (seen.has(w.id) || picks.length >= 5) return;
+          seen.add(w.id);
+          if (w.fitness_discipline !== 'cycling' || w.status !== 'COMPLETE' || !/^[0-9a-f]{32}$/.test(ride.id || '') || !(w.total_work > 0)) return;
+          picks.push({ w: w, id: ride.id });
+        });
+        const todo = picks.filter(p => sent.indexOf(p.w.id) < 0);
+        const got = [];
+        for (let i = 0; i < todo.length; i++) {
+          say('Saving the power from your newest rides… ' + (i + 1) + ' of ' + todo.length);
+          try { got.push(await powerOf(todo[i].w, todo[i].id, me.cycling_ftp || me.cycling_workout_ftp)); } catch (e) {}
+        }
+        pw = got.length ? await pack(JSON.stringify(got)) : '-';
+        try { localStorage.setItem(SENT, JSON.stringify(got.map(g => g.w).concat(sent).slice(0, 20))); } catch (e) {}
       }
       say((full ? 'Found ' + (rows.length - 1) + ' cycling classes.' : (rows.length - 1) + ' recent cycling classes.') + ' Opening RPZ Challenges…');
       try { if (newest > saved) localStorage.setItem(KEY, String(newest)); } catch (e) {}
-      location.href = APP + '#pz=' + data + '&f=' + (full ? 1 : 0) + '&from=' + cutoff + '&u=' + encodeURIComponent(me.username || '');
+      location.href = APP + '#pz=' + data + '&f=' + (full ? 1 : 0) + '&from=' + cutoff + '&u=' + encodeURIComponent(me.username || '') +
+        (pw ? '&pw=' + pw : '');
     } catch (e) {
       say((e.name === 'AbortError' ? 'Peloton didn\'t answer in time. Try again.' : e.message) + ' (Tap to close.)');
     }
