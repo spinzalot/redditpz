@@ -17,12 +17,14 @@
 // whether Saved power is on for your Peloton username (a yes or no, nothing else). While on, each sync also reads the
 // power, cadence and heart rate (one reading per 5 seconds of pedaling time) and the FTP of your newest 5 classes it
 // hasn't handed over yet (rpzPowerSent, in Peloton's own storage in this browser), and adds them to the link as &pw=.
-// While off it reads none, and forgets what it sent, so turning it on again saves your newest 5 afresh.
+// While off it reads none. When the server has none saved for you ("fresh": just turned on, or off and on again),
+// it forgets what it sent and sends your newest 5 again.
 //
 // No percent signs anywhere in this file: Safari decodes them in a javascript: bookmark.
 (() => {
   const APP = 'https://spinzalot.github.io/redditpz/';
   const POWER_ON = 'https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on?u=';
+  const VERSION = 3;   // sent as &v= so the app can tell an older bookmark (none before Dec 4: 1; Dec 4 first Saved power: 2)
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;z-index:2147483647;top:12px;left:12px;right:12px;margin:0 auto;max-width:440px;padding:14px 16px;' +
     'background:#fff;color:#111;font:15px/1.45 -apple-system,system-ui,sans-serif;border:2px solid #0d9488;border-radius:12px;' +
@@ -132,14 +134,15 @@
 
       // Saved power, when the rider has turned it on (see the top of this file).
       const SENT = 'rpzPowerSent:' + me.id;
-      let powerOn = false, known = false, sent = [];
+      let powerOn = false, known = false, fresh = false, sent = [];
       try {
         const c = new AbortController(); setTimeout(() => c.abort(), 5000);
-        powerOn = (await (await fetch(POWER_ON + encodeURIComponent(me.username || ''), { signal: c.signal })).json()).on === true;
+        const ans = await (await fetch(POWER_ON + encodeURIComponent(me.username || ''), { signal: c.signal })).json();
+        powerOn = ans.on === true; fresh = ans.fresh === true;
         known = true;
       } catch (e) {}   // can't tell: don't read power this time
       try {
-        if (known && !powerOn) localStorage.removeItem(SENT);
+        if ((known && !powerOn) || fresh) localStorage.removeItem(SENT);   // off, or nothing saved: start over
         sent = JSON.parse(localStorage.getItem(SENT) || '[]');
       } catch (e) {}
       let pw = '';
@@ -164,7 +167,7 @@
       say((full ? 'Found ' + (rows.length - 1) + ' cycling classes.' : (rows.length - 1) + ' recent cycling classes.') + ' Opening RPZ Challenges…');
       try { if (newest > saved) localStorage.setItem(KEY, String(newest)); } catch (e) {}
       location.href = APP + '#pz=' + data + '&f=' + (full ? 1 : 0) + '&from=' + cutoff + '&u=' + encodeURIComponent(me.username || '') +
-        (pw ? '&pw=' + pw : '');
+        (pw ? '&pw=' + pw : '') + '&v=' + VERSION;
     } catch (e) {
       say((e.name === 'AbortError' ? 'Peloton didn\'t answer in time. Try again.' : e.message) + ' (Tap to close.)');
     }
