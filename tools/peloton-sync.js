@@ -13,15 +13,16 @@
 // whole history the first time, or when the page address has #rpzfull (the app's "full sync" button
 // opens Peloton that way when a changed challenge means older rides may now count).
 //
-// Saved power (only for riders who turn it on in the app's Settings, off by default): the app's "turn on" link opens
-// Peloton with #rpzpower=1, which this remembers here (rpzPower, in Peloton's own storage in this browser); #rpzpower=0
-// forgets it. While on, each sync also reads the power, cadence and heart rate (one reading per 5 seconds of pedaling
-// time) and the FTP of your newest 5 classes it hasn't handed over yet (rpzPowerSent), and adds them to the link
-// as &pw=. The app saves them only while the setting is on; its server refuses them otherwise.
+// Saved power (only for riders who turn it on in the app's Settings, off by default): this asks the app's server
+// whether Saved power is on for your Peloton username (a yes or no, nothing else). While on, each sync also reads the
+// power, cadence and heart rate (one reading per 5 seconds of pedaling time) and the FTP of your newest 5 classes it
+// hasn't handed over yet (rpzPowerSent, in Peloton's own storage in this browser), and adds them to the link as &pw=.
+// While off it reads none, and forgets what it sent, so turning it on again saves your newest 5 afresh.
 //
 // No percent signs anywhere in this file: Safari decodes them in a javascript: bookmark.
 (() => {
   const APP = 'https://spinzalot.github.io/redditpz/';
+  const POWER_ON = 'https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on?u=';
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;z-index:2147483647;top:12px;left:12px;right:12px;margin:0 auto;max-width:440px;padding:14px 16px;' +
     'background:#fff;color:#111;font:15px/1.45 -apple-system,system-ui,sans-serif;border:2px solid #0d9488;border-radius:12px;' +
@@ -130,13 +131,15 @@
       const data = await pack(csv);   // compressed: about a sixth the size
 
       // Saved power, when the rider has turned it on (see the top of this file).
-      const PKEY = 'rpzPower:' + me.id, SENT = 'rpzPowerSent:' + me.id;
-      let powerOn = false, sent = [];
+      const SENT = 'rpzPowerSent:' + me.id;
+      let powerOn = false, known = false, sent = [];
       try {
-        const want = /rpzpower=([01])/.exec(location.hash);
-        if (want && want[1] === '1') { localStorage.setItem(PKEY, '1'); localStorage.removeItem(SENT); }
-        if (want && want[1] === '0') { localStorage.removeItem(PKEY); localStorage.removeItem(SENT); }
-        powerOn = localStorage.getItem(PKEY) === '1';
+        const c = new AbortController(); setTimeout(() => c.abort(), 5000);
+        powerOn = (await (await fetch(POWER_ON + encodeURIComponent(me.username || ''), { signal: c.signal })).json()).on === true;
+        known = true;
+      } catch (e) {}   // can't tell: don't read power this time
+      try {
+        if (known && !powerOn) localStorage.removeItem(SENT);
         sent = JSON.parse(localStorage.getItem(SENT) || '[]');
       } catch (e) {}
       let pw = '';
