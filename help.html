@@ -26,6 +26,7 @@
 <details id="h-new" data-k="new, changes, updates, release notes, latest, changelog"><summary>What's new</summary><div class="hb">
 <details class="wn" name="whatsnew" open><summary>Thu, Dec 3</summary><ul>
   <li>Fixed: on some phones a quick tap on <b>↻</b> did nothing and only a firmer press worked. Quick taps count now, and the button is easier to hit.</li>
+  <li><b>Programs and challenges</b> now have their own sections in the menu at the top, and the app calls each by its name: "Program complete!" or "Challenge complete!".</li>
   <li><b>Library grids:</b> a length row or type column you've finished gets a green ✓ heading.</li>
   <li><b>Program calendars:</b> finished weeks get a thin outline and a ✓, and a weekday you've ridden every week so far shows a 🔥 in its heading.</li>
   <li>Sync from Peloton is now called <b>Rides Sync</b>. On a computer, just drag the <b>⤓ Rides Sync</b> button in Sync options to your bookmarks bar.</li>
@@ -82,7 +83,7 @@
 </ul></details>
 <details class="wn" name="whatsnew"><summary>Mon, Nov 23</summary><ul>
   <li><b>Sign in with Discord or Google</b>, and stay signed in for 90 days.</li>
-  <li>The header shows whether you're signed in, and holds the challenge picker, ⚙ and ↻. On Chrome, ↻ remembers your workouts file and syncs in a tap.</li>
+  <li>The header shows whether you're signed in, and holds the program and challenge picker, ⚙ and ↻. On Chrome, ↻ remembers your workouts file and syncs in a tap.</li>
   <li>One <b>Graph</b> button: with Strava, it opens the graph with your power drawn; Watts labels the zone boundaries.</li>
   <li><b>Ride notes</b> on classes.</li>
   <li>Class lists show when you rode each class, sorted by Ridden or Aired.</li>
@@ -94,7 +95,7 @@
   <li>Tablets and computers get a side-by-side layout: calendar on the left, the class and its graph on the right.</li>
 </ul></details>
 <details class="wn" name="whatsnew"><summary>Sat, Nov 21</summary><ul>
-  <li>Classes you rode outside a challenge's dates show as ↺ (pale green) without counting.</li>
+  <li>Classes you rode outside a program's or challenge's dates show as ↺ (pale green) without counting.</li>
   <li><b>Zones</b> switch adds each class's time in zone along the bottom of tiles.</li>
   <li>🧠 spinzalot's mind tricks on classes that have one.</li>
 </ul></details>
@@ -105,7 +106,7 @@
 </ul></details>
 <details class="wn" name="whatsnew"><summary>Wed, Nov 18</summary><ul>
   <li><b>Connect Strava</b> to see your power over the class graph, with TSS, time in zone, NP and output.</li>
-  <li>Choose which challenges appear in the picker.</li>
+  <li>Choose which programs and challenges appear in the picker.</li>
   <li>Program week labels show their dates.</li>
 </ul></details>
 <details class="wn" name="whatsnew"><summary>Tue, Nov 17</summary><ul>
@@ -162,7 +163,7 @@
   </ul>
 </div></details>
 
-<details id="h-sync" data-k="android, file picker, downloads, upload, import, refresh, update, reload, ↻, arrows, file, csv, missing rides, orange dot, full history"><summary>Syncing your rides</summary><div class="hb">
+<details id="h-sync" data-k="program, android, file picker, downloads, upload, import, refresh, update, reload, ↻, arrows, file, csv, missing rides, orange dot, full history"><summary>Syncing your rides</summary><div class="hb">
   <p>No file needed: see <b>Sync from Peloton (no download)</b> below. Or download your workouts file from Peloton (see <b>Downloading your workouts</b>), then:</p>
   <ul>
     <li><b>Tap ↻</b> to sync. The app checks the newest ride in the file: if it's newer than your last sync, it syncs right away; if not, it says "Nothing new" and uploads nothing.</li>
@@ -170,7 +171,7 @@
     <li><b>Chrome or Edge on a computer</b> (not on phones): pick the file once and allow access "on every visit". After that, ↻ is one tap, as long as each new download replaces the old file.</li>
     <li><b>iPhone:</b> ↻ opens Files; tap the newest workouts file.</li>
     <li><b>Android:</b> ↻ opens the file picker; go to <b>Downloads</b> and tap the newest workouts file.</li>
-    <li>An <b>orange dot</b> on ↻ means a challenge changed since your last sync.</li>
+    <li>An <b>orange dot</b> on ↻ means a program or challenge changed since your last sync.</li>
     <li><b>Send full history</b> (in the sync options) re-sends every ride. You'll rarely need it; try it if old rides seem to be missing.</li>
   </ul>
 </div></details>
@@ -190,7 +191,7 @@
     <li><b>Android, or Chrome on an iPhone:</b> tap the address bar, type <b>Rides Sync</b>, and tap the bookmark in the suggestions (tapping it from the bookmarks list doesn't work on Android).</li>
   </ul>
   <p>A box says it's reading your rides, then this app opens and syncs. Your newest rides show as usual.</p>
-  <p><b>Fast after the first time:</b> the first tap in a browser reads your whole history. After that it reads only rides since your last sync. When a challenge changes and older rides may count, the app asks for one full read: tap <b>Open Peloton for a full sync</b>, then the bookmark again.</p>
+  <p><b>Fast after the first time:</b> the first tap in a browser reads your whole history. After that it reads only rides since your last sync. When a program or challenge changes and older rides may count, the app asks for one full read: tap <b>Open Peloton for a full sync</b>, then the bookmark again.</p>
   <p>Already saved it as "RPZ sync"? It still works; the name is just a label.</p>
   <ul>
     <li>Use Peloton's website in a browser, not the Peloton app.</li>
@@ -200,11 +201,11 @@
 </div></details>
 
 <details id="h-challenges" data-k="program, library, picker, menu, choose, hide, dates, window, schedule, charlotte"><summary>Challenges</summary><div class="hb">
-  <p>Pick a challenge from the menu at the top. Choose <b>Choose challenges…</b> to hide the ones you don't follow.</p>
+  <p>Pick a program or challenge from the menu at the top. It lists <b>Programs</b> (the 6- and 9-week RPZ programs) and <b>Challenges</b> (library challenges, such as an instructor's classes) in their own sections. Choose <b>Choose programs and challenges…</b> to hide the ones you don't follow.</p>
   <ul>
     <li><b>Programs</b> (like Program 29) are a schedule: weeks down the side, days across.</li>
     <li><b>Libraries</b> (like Charlotte's) are a collection: class lengths down the side, ride types across.</li>
-    <li>Each challenge has a <b>window</b> (its dates). A ride outside the window shows as <b>↺</b> but doesn't count.</li>
+    <li>Each program and challenge has a <b>window</b> (its dates). A ride outside the window shows as <b>↺</b> but doesn't count.</li>
   </ul>
 </div></details>
 
@@ -219,7 +220,7 @@
     <li>An icon in a tile's top corner means the class has a note (see Ride notes).</li>
     <li><b>Program calendars:</b> a finished week gets a thin outline and a ✓ by its number. A weekday you've done every week so far (2 weeks or more) turns green with a 🔥 in its heading, like "Mon 🔥": handy if you ride the same days each week. "So far" means days up to today, so a day later this week can't break it. Hand checks count too.</li>
     <li><b>Library grids:</b> when every class in a length row or type column is done, its heading turns green with a ✓, like "✓20" or "✓PZE". Classes you've hidden with the filters don't count against it.</li>
-    <li><b>🎉 Celebrations:</b> a newly checked tile pops with a little confetti. Finish a week, a weekday, a length row or a type column for a confetti shower, and the whole challenge for fireworks and a 🏆 by its name in the challenge menu. Gray checks you add by hand count the same as rides. Each card has <b>Copy for Discord</b>. Turn them off in Settings › Classes; with your phone's Reduce Motion on, nothing flies: new tiles glow with a fading ✨ and the cards fade in.</li>
+    <li><b>🎉 Celebrations:</b> a newly checked tile pops with a little confetti. Finish a week, a weekday, a length row or a type column for a confetti shower, and the whole program or challenge for fireworks and a 🏆 by its name in the menu. Gray checks you add by hand count the same as rides. Each card has <b>Copy for Discord</b>. Turn them off in Settings › Classes; with your phone's Reduce Motion on, nothing flies: new tiles glow with a fading ✨ and the cards fade in.</li>
   </ul>
 </div></details>
 
@@ -308,13 +309,13 @@
 </div></details>
 
 <details id="h-privacy" data-k="privacy, data, stored, delete, remove, who sees, strava data, admins"><summary>Your data and privacy</summary><div class="hb">
-  <p>The app keeps your sign-in, your Peloton username, your rides of challenge classes, and your choices in the app. It never stores your Strava rides, and only you see your Strava data. App admins can see which Peloton usernames have connected Strava and which sign-in services they use, but nothing from Strava itself. No ads, no tracking, nothing sold: just daily usage counts (no ride data) to plan running costs.</p>
+  <p>The app keeps your sign-in, your Peloton username, your rides of program and challenge classes, and your choices in the app. It never stores your Strava rides, and only you see your Strava data. App admins can see which Peloton usernames have connected Strava and which sign-in services they use, but nothing from Strava itself. No ads, no tracking, nothing sold: just daily usage counts (no ride data) to plan running costs.</p>
   <p><a href="privacy.html" target="_blank" rel="noopener">Read the full privacy page</a></p>
 </div></details>
 
 <details id="h-trouble" data-k="problem, error, not working, missing, didn't count, wrong file, nothing new, home screen, install app, android, other device, help"><summary>Troubleshooting</summary><div class="hb">
   <ul>
-    <li><b>A ride didn't count:</b> check it's inside the challenge's dates (↺ means it isn't), that you synced a freshly downloaded file, and that it's the same class. If the sync can't see it, long-press the program day to mark it done.</li>
+    <li><b>A ride didn't count:</b> check it's inside the program's or challenge's dates (↺ means it isn't), that you synced a freshly downloaded file, and that it's the same class. If the sync can't see it, long-press the program day to mark it done.</li>
     <li><b>"This file is named…"</b> means it isn't <i>yourname</i>_workouts.csv. Check it's your file, not a friend's.</li>
     <li><b>"Nothing new to sync"</b> means the file has no rides newer than your last sync. Download a fresh one from Peloton.</li>
     <li><b>Signing in on another device:</b> use the same method you used before, or add the other one in Settings ⚙ › Account.</li>

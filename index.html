@@ -436,6 +436,7 @@
     .bragCount { font-size:15px; font-weight:700; margin-top:6px; } .bragCount span { color:#8e8e93; font-weight:600; }
     .brag table.grid { margin-top:8px; }
     .bragFoot { font-size:11px; color:#a1a1a6; text-align:center; margin-top:8px; }
+    .chGroup { font-size:12px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin:10px 0 2px; }
     .bragView { position:fixed; inset:0; z-index:9999; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; }
     .bragBox { background:#fff; border-radius:14px; padding:14px; max-width:min(480px, 94vw); max-height:92vh; overflow:auto; }
     .bragBox img { width:100%; display:block; border:1px solid var(--line); border-radius:8px; }
@@ -933,12 +934,21 @@
     const s = me.challenges.filter(c => !c.hidden);
     return s.length ? s : me.challenges;
   }
+  // Programs (the 6- and 9-week RPZ programs) and challenges (library challenges) are named apart everywhere.
+  const isProgram = c => !!c && c.kind === 'Program';
+  const kindWord = c => isProgram(c) ? 'program' : 'challenge';
+  const curItem = () => me && me.challenges.find(c => c.id === $('cChallenge').value);
   function renderPicker() {
     const list = shownChallenges(), keep = $('cChallenge').value;
     const single = list.length === 1;
     const won = trophies();
-    $('cChallenge').innerHTML = list.map(c => '<option value="' + c.id + '">' + (won.has(c.id) ? '🏆 ' : '') + esc(c.name) + '</option>').join('') +
-      '<option value="' + CHOOSE + '">Choose challenges…</option>';
+    const opt = c => '<option value="' + c.id + '">' + (won.has(c.id) ? '🏆 ' : '') + esc(c.name) + '</option>';
+    const progs = list.filter(isProgram), chals = list.filter(c => !isProgram(c));
+    // Two labeled sections when there are both kinds; one plain list otherwise.
+    $('cChallenge').innerHTML = (progs.length && chals.length
+        ? '<optgroup label="Programs">' + progs.map(opt).join('') + '</optgroup><optgroup label="Challenges">' + chals.map(opt).join('') + '</optgroup>'
+        : list.map(opt).join('')) +
+      '<option value="' + CHOOSE + '">Choose programs and challenges…</option>';
     if (list.some(c => c.id === keep)) $('cChallenge').value = keep;
     $('cChallenge').classList.toggle('hidden', single);
     $('cSingle').classList.toggle('hidden', !single);
@@ -949,13 +959,15 @@
     const box = document.createElement('div');
     box.id = 'chooseBox';
     box.innerHTML = '<div class="sheet" onclick="event.stopPropagation()">' +
-      '<h3 style="margin:0 0 4px">Choose challenges</h3>' +
+      '<h3 style="margin:0 0 4px">Choose programs and challenges</h3>' +
       '<div class="muted" style="margin-bottom:8px">Pick the ones you want in your list. Your rides still count toward all of them, ' +
       'so nothing is lost if you add one back later.</div>' +
       '<div class="row" style="margin-bottom:4px"><button type="button" style="font-size:13px;padding:4px 10px" onclick="chooseAll(true)">Select all</button>' +
       '<button type="button" style="font-size:13px;padding:4px 10px" onclick="chooseAll(false)">Deselect all</button></div>' +
-      me.challenges.map(c => '<label class="ch"><input type="checkbox" value="' + esc(c.id) + '"' + (c.hidden ? '' : ' checked') +
-        ' onchange="chooseCheck()"><span>' + esc(c.name) + '</span></label>').join('') +
+      [['Programs', me.challenges.filter(isProgram)], ['Challenges', me.challenges.filter(c => !isProgram(c))]].filter(g => g[1].length).map(g =>
+        '<div class="chGroup">' + g[0] + '</div>' +
+        g[1].map(c => '<label class="ch"><input type="checkbox" value="' + esc(c.id) + '"' + (c.hidden ? '' : ' checked') +
+          ' onchange="chooseCheck()"><span>' + esc(c.name) + '</span></label>').join('')).join('') +
       '<div id="chooseMsg" class="muted" style="margin-top:8px"></div>' +
       '<div class="row" style="margin-top:12px"><button class="primary" id="chooseSave" onclick="saveChooser()">Save</button>' +
       '<button onclick="closeChooser()">Cancel</button></div></div>';
@@ -967,7 +979,7 @@
   function chooseCheck() {
     const n = document.querySelectorAll('#chooseBox input:checked').length;
     $('chooseSave').disabled = n === 0;
-    $('chooseMsg').textContent = n === 0 ? 'Pick at least one challenge.' : '';
+    $('chooseMsg').textContent = n === 0 ? 'Pick at least one.' : '';
   }
   function closeChooser() { const b = $('chooseBox'); if (b) b.remove(); }
   async function saveChooser() {
@@ -1516,7 +1528,7 @@
   }
 
   // Rides outside a challenge's count window are shown (↺) but not counted.
-  const otherNote = p => p.other ? ' <span style="font-size:15px;font-weight:600;color:#43a047" title="Ridden outside this challenge\'s window">· ' +
+  const otherNote = p => p.other ? ' <span style="font-size:15px;font-weight:600;color:#43a047" title="Ridden outside this ' + kindWord(p.challenge) + '\'s window">· ' +
     p.other + ' ↺</span>' : '';
   // Repeat rides: the count shows from 2 up. Italic gray when ambiguous (another class shares the title and air time,
   // so the workouts file can't tell which one each ride was).
@@ -1533,7 +1545,7 @@
     const w = (progress && progress.window) || {};
     const when = w.from && ymd < w.from ? 'before' : (w.to && ymd > w.to ? 'after' : 'outside');
     return 'You rode this ' + day.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) +
-           ', ' + when + " this challenge's window. It doesn't count here.";
+           ', ' + when + ' this ' + kindWord(progress && progress.challenge) + "'s window. It doesn't count here.";
   }
 
   // Program challenges: weeks down the side, days across, a check mark per done class.
@@ -2162,7 +2174,7 @@
   function askFullFromPeloton() {
     $('pSynced').innerHTML = '<div class="row" style="justify-content:space-between"><b>One more step: a full sync</b>' +
       '<button style="font-size:13px;padding:4px 10px" onclick="$(\'pSynced\').classList.add(\'hidden\')">×</button></div>' +
-      '<p style="margin:6px 0">' + (me.rider.lastRideAt ? 'This sync needs older rides too: a challenge changed, or your last sync came from another device or didn\'t finish.' : 'This is your first sync, so it needs all your rides.') +
+      '<p style="margin:6px 0">' + (me.rider.lastRideAt ? 'This sync needs older rides too: a program or challenge changed, or your last sync came from another device or didn\'t finish.' : 'This is your first sync, so it needs all your rides.') +
       ' Open Peloton with the button below, then tap your <b>Rides Sync</b> bookmark again: it will read your whole history this once.</p>' +
       '<div class="row"><button class="primary" onclick="location.href=PELOTON_FULL">Open Peloton for a full sync</button></div>';
     $('pSynced').classList.remove('hidden');
@@ -2258,7 +2270,7 @@
               g.titles.map(t => '<div><span class="done">✓</span> ' + esc(t) + '</div>').join('');
     });
     $('pSynced').innerHTML = '<div class="row" style="justify-content:space-between"><b>' +
-      (n ? 'Synced: ' + n + ' new ride' + (n === 1 ? '' : 's') + ' counted 🎉' : 'Synced: no new challenge rides since last time.') +
+      (n ? 'Synced: ' + n + ' new ride' + (n === 1 ? '' : 's') + ' counted 🎉' : 'Synced: no new rides for your programs or challenges since last time.') +
       '</b><button style="font-size:13px;padding:4px 10px" onclick="$(\'pSynced\').classList.add(\'hidden\')">×</button></div>' + body;
     $('pSynced').classList.remove('hidden');
   }
@@ -2323,7 +2335,7 @@
     return tds.sort((x, y) => x.getBoundingClientRect().top - y.getBoundingClientRect().top || x.getBoundingClientRect().left - y.getBoundingClientRect().left);
   }
   function celebrate(before, after) {
-    const id = after.challenge && after.challenge.id, name = (after.challenge && after.challenge.name) || 'the challenge';
+    const id = after.challenge && after.challenge.id, name = (after.challenge && after.challenge.name) || 'the ' + kindWord(after.challenge);
     const d = partyDiff(before, after);
     if (d.unknown) d.complete = d.complete && !trophies().has(id);   // no earlier progress here: the trophy list says if it's new
     if (d.complete && id) addTrophy(id);
@@ -2344,7 +2356,7 @@
       if (move) fireworks(5000);
       buzz([80, 60, 80, 60, 300]);
       const n = d.total + ' ' + (d.prog ? 'rides' : 'classes');
-      partyCard('🏆', 'Challenge complete!', esc(name) + ': all ' + n + ' done.',
+      partyCard('🏆', (isProgram(after.challenge) ? 'Program' : 'Challenge') + ' complete!', esc(name) + ': all ' + n + ' done.',
                 '🏆 Finished ' + name + ': all ' + n + ' done! #redditPZ');
     }, next);
     else if (d.groups.length) setTimeout(() => {
