@@ -25,6 +25,7 @@
 
 <details id="h-new" data-k="new, changes, updates, release notes, latest, changelog"><summary>What's new</summary><div class="hb">
 <details class="wn" name="whatsnew" open><summary>Sat, Dec 5</summary><ul>
+  <li>Settings: Strava and Saved power are now one section, <b>Graphs</b>, with Peloton on top and Strava below. Its line shows both at a glance (for example "Peloton ✓ · Strava pending"). Strava is grayed out until Strava lets the app connect more than 10 riders.</li>
   <li>PZ 60Plus has three new classes: Ben &amp; Matt's 60 min Two for One Power Zone Ride, Erik Jäger's 120 min Power Zone Endurance Ride (German) and Matt Wilpers' 60 min Halloween Power Zone Endurance. If you show PZ 60Plus, sync your full history once to get credit for ones you've already done.</li>
   <li>Saturday ride: the last 10 seconds count down inside a lavender Start button that opens the class timer, with confetti at zero (if celebrations are on).</li>
   <li>Saturday ride: a 💬 #ride-chatter button jumps to the Discord channel for chatting during the class, from an hour before the start until it ends.</li>
@@ -210,7 +211,7 @@
   <p>A box says it's reading your rides, then this app opens and syncs. Your newest rides show as usual.</p>
   <p><b>Fast after the first time:</b> the first tap in a browser reads your whole history. After that it reads only rides since your last sync. When a challenge you show adds a class that aired before your recent rides, so older rides may count, the app asks for one full read (a newly aired class needs just an ordinary sync). Challenges you hide never ask: if you show one later, the app asks then. One full read covers every challenge: tap <b>Open Peloton for a full sync</b>, then the bookmark again. On an iPhone, if that button opens the Peloton app instead, tap <b>Copy the link</b> beside it, paste it into Safari's address bar, then tap the bookmark.</p>
   <p><b>"Peloton answered 500":</b> Peloton's servers had a problem. Rides Sync now tries again on its own, and if one old workout is the trouble it reads around it and skips just that one. If the message still shows, try again in a few minutes, or sync with your workouts file (↻).</p>
-  <p><b>Saved power:</b> with it on (Settings ⚙ › Saved power), Rides Sync also saves the power, cadence and heart rate of your newest 5 classes, for Graph ⚡. It adds a few seconds the first time and only reads rides it hasn't saved yet after that. Bookmarks set up before Dec 4 don't read power: copy or drag the bookmark again from Sync options.</p>
+  <p><b>Saved power:</b> with it on (Settings ⚙ › Graphs › From Peloton), Rides Sync also saves the power, cadence and heart rate of your newest 5 classes, for Graph ⚡. It adds a few seconds the first time and only reads rides it hasn't saved yet after that. Bookmarks set up before Dec 4 don't read power: copy or drag the bookmark again from Sync options.</p>
   <p>Already saved it as "RPZ sync"? It still works; the name is just a label.</p>
   <ul>
     <li>Use Peloton's website in a browser, not the Peloton app.</li>
@@ -260,11 +261,11 @@
   </ul>
 </div></details>
 
-<details id="h-graphs" data-k="saved power, peloton power, no strava, without strava, last 5, my power, graph ⚡, lightning, graph, chart, power, watts, ftp, strava, heart rate, hr, max hr, zones, cadence, rpm, stats, np, output, tss, share, copy, overlay, tall, taller, bigger, height, larger strips, smooth, smoothing, raw, jitter, noisy, zone 7, zone 6, scale, erg, auto resistance, target line, pick ride, which ride, earlier ride, repeat, ambiguous, private, privacy, hide numbers, watts, lock"><summary>Ride graphs and your power</summary><div class="hb">
-  <p>Tap <b>Graph ⚡</b> on a class you've ridden to see your power over its target zones. Your power comes from either:</p>
+<details id="h-graphs" data-k="saved power, peloton power, no strava, without strava, graphs settings, last 5 cycling classes, pending, strava expansion, strava limit, 10 riders, strava seats, last 5, my power, graph ⚡, lightning, graph, chart, power, watts, ftp, strava, heart rate, hr, max hr, zones, cadence, rpm, stats, np, output, tss, share, copy, overlay, tall, taller, bigger, height, larger strips, smooth, smoothing, raw, jitter, noisy, zone 7, zone 6, scale, erg, auto resistance, target line, pick ride, which ride, earlier ride, repeat, ambiguous, private, privacy, hide numbers, watts, lock"><summary>Ride graphs and your power</summary><div class="hb">
+  <p>Tap <b>Graph ⚡</b> on a class you've ridden to see your power over its target zones. Set it up in <b>Settings ⚙ › Graphs</b>; the line there shows what's on (for example "Peloton ✓ · Strava pending"). Your power comes from either:</p>
   <ul>
-    <li><b>Saved power</b> (no Strava needed): turn it on in Settings ⚙ › Saved power. From then on, every <b>Rides Sync</b> saves the power, cadence and heart rate of your last 5 classes, with your FTP for each, so the zones line up on their own. Older rides drop off as new ones are saved.</li>
-    <li><b>Strava:</b> connect it in Settings ⚙ › Strava for any ride you've posted there.</li>
+    <li><b>Peloton</b> (no Strava needed): check <b>Save my last 5 cycling classes to graph my rides</b>, then sync with <b>Rides Sync</b> (set it up once from the Sync panel; after that each sync is a couple of taps). Every sync saves the power, cadence and heart rate of your newest 5 classes, with your FTP for each, so the zones line up on their own. Older rides drop off as new ones are saved.</li>
+    <li><b>Strava</b> (pending Strava expansion): Strava lets this app connect only 10 riders until it approves more, so for most riders it's grayed out. Connected riders can graph any ride they've posted there.</li>
   </ul>
   <p>The app uses a saved ride first, then Strava. With neither, <b>Graph</b> copies the class's graph without your power.</p>
   <ul>
@@ -281,9 +282,9 @@
 </div></details>
 
 <details id="h-recent" data-k="recent, latest, last ride, any ride, my rides, strava rides, saved power, peloton rides, from peloton, without strava, graph my ride, non pz, outdoor, post, share"><summary>Recent rides</summary><div class="hb">
-  <p>Tap <b>📈 Recent rides</b> at the top of Progress to graph any of your recent rides, Power Zone or not, and post it. It shows when you have <b>Saved power</b> on or Strava connected.</p>
+  <p>Tap <b>📈 Recent rides</b> at the top of Progress to graph any of your recent rides, Power Zone or not, and post it. It shows when you save your Peloton classes (Settings ⚙ › Graphs) or have Strava connected.</p>
   <ul>
-    <li><b>Saved power</b> (Settings ⚙): your last 5 classes saved by Rides Sync are listed, marked <b>from Peloton</b>, any class, with your FTP from that day. No Strava needed.</li>
+    <li><b>From Peloton</b> (Settings ⚙ › Graphs): your last 5 classes saved by Rides Sync are listed, marked <b>from Peloton</b>, any class, with your FTP from that day. No Strava needed.</li>
     <li><b>Strava:</b> your last 10 Strava rides are added, newest first; <b>Show older</b> loads more. A ride you just finished can take a minute or two to reach Strava. A ride that's both saved and on Strava shows once, from Peloton.</li>
     <li><span style="color:#0f766e">target graph</span>: the app knows the class, so your power is drawn over the class's target graph.</li>
     <li><b>zones only</b>: no target graph for this ride (not synced yet, not a Power Zone class, or an outdoor ride), so your power is drawn over plain zone bands, with your time in each zone.</li>
@@ -323,13 +324,12 @@
   </ul>
 </div></details>
 
-<details id="h-settings" data-k="gear, ⚙, preferences, options, retired, program rides, discord id, strava, saved power, peloton power, sign out, admin"><summary>Settings</summary><div class="hb">
+<details id="h-settings" data-k="gear, ⚙, preferences, options, retired, program rides, discord id, strava, saved power, peloton power, graphs, last 5 classes, pending, sign out, admin"><summary>Settings</summary><div class="hb">
   <ul>
     <li><b>Classes:</b> include Peloton program rides, and retired classes you've done.</li>
     <li><b>Ride notes:</b> which kinds of notes to show.</li>
     <li><b>Buddies:</b> who can see you, your Discord ID, and your friends.</li>
-    <li><b>Strava:</b> connect or disconnect.</li>
-    <li><b>Saved power:</b> save the power from your last 5 Peloton rides for Graph ⚡ (off until you turn it on; off deletes them).</li>
+    <li><b>Graphs:</b> where Graph ⚡ gets your power. <b>From Peloton:</b> save your last 5 cycling classes (power, cadence, heart rate) with each Rides Sync (off until you turn it on; off deletes them). <b>From Strava:</b> connect or disconnect (pending Strava expansion for most riders).</li>
     <li><b>Account:</b> your sign-in methods and Sign out.</li>
     <li><b>Admin</b> (app admins only): who has connected Strava or signed in with Discord or Google. Tap a color to pick a list (newest 10 show first), search any part of a Peloton username, and tap 📅 to show the date each rider joined. With dates on, names are newest first; with dates off, A–Z. <b>Show usage</b> reports requests, riders and database reads and writes per day and per feature; <b>Import from Cloudflare</b> adds Cloudflare's own daily totals for the last 30 days.</li>
   </ul>

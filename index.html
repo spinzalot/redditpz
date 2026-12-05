@@ -638,20 +638,16 @@
         <div id="fResults" class="list" style="margin-top:6px"></div>
         </div>
       </details>
-      <details class="card set" name="settings" id="sStrava" ontoggle="setToggled(this)">
-        <summary><h3>Strava</h3><span class="setSum" id="sumStrava"></span></summary>
+      <details class="card set" name="settings" id="sGraphs" ontoggle="setToggled(this)">
+        <summary><h3>Graphs</h3><span class="setSum" id="sumGraphs"></span></summary>
         <div class="setBody">
-        <p class="muted" style="margin:0 0 6px">Your power on ride graphs. Only you see it. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
-        <div id="sStravaBody"></div>
-        </div>
-      </details>
-      <details class="card set" name="settings" id="sPower" ontoggle="setToggled(this)">
-        <summary><h3>Saved power</h3><span class="setSum" id="sumPower"></span></summary>
-        <div class="setBody">
-        <p class="muted" style="margin:0 0 6px">Your power on ride graphs, straight from Peloton, no Strava needed. Rides Sync saves the power,
-          cadence and heart rate of your last 5 classes. Only you see them. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
-        <div class="toggle"><input type="checkbox" id="pPower" onchange="setPowerSave(this.checked)"><label for="pPower">Save power from my last 5 Peloton rides</label></div>
+        <p class="muted" style="margin:0 0 8px">Your power, cadence and heart rate on ride graphs (Graph ⚡). Only you see them.
+          <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
+        <div class="setSub">From Peloton</div>
+        <div class="toggle"><input type="checkbox" id="pPower" onchange="setPowerSave(this.checked)"><label for="pPower">Save my last 5 cycling classes to graph my rides</label></div>
         <div id="sPowerBody" style="font-size:14px;margin-top:6px"></div>
+        <div class="setSub" style="margin-top:14px">From Strava</div>
+        <div id="sStravaBody" style="font-size:14px"></div>
         </div>
       </details>
       <details class="card set" name="settings" id="setAccount" ontoggle="setToggled(this)">
@@ -1336,10 +1332,8 @@
     const vis = { Everyone: 'everyone', Friends: 'friends', Nobody: 'just me' }[me.rider.visibility];
     const n = (me.friends || []).length;
     $('sumBuddies').textContent = [vis && 'Seen by ' + vis, n + ' friend' + (n === 1 ? '' : 's'), me.rider.discordName ? '' : 'no Discord ID'].filter(Boolean).join(' · ');
-    const st = me.rider.strava || {};
-    $('sumStrava').textContent = st.connected ? 'Connected' + (st.name ? ' as ' + st.name : '') : 'Not connected';
-    const pr = me.rider.powerRides || [];
-    $('sumPower').textContent = me.rider.powerSave ? 'On · ' + pr.length + ' ride' + (pr.length === 1 ? '' : 's') + ' saved' : 'Off';
+    const st = me.rider.strava || {};   // one line: Peloton (saved rides) and Strava indicators
+    $('sumGraphs').textContent = 'Peloton ' + (me.rider.powerSave ? '✓' : 'off') + ' · Strava ' + (st.connected ? '✓' : 'pending');
     const ins = (me.signins || []).map(x => providerName(x.provider));
     $('sumAccount').textContent = me.rider.pelotonUsername + (ins.length ? ' · ' + ins.join(', ') : '');
   }
@@ -2877,11 +2871,14 @@
   function renderStrava() {
     const st = (me.rider && me.rider.strava) || {};
     setTimeout(updateSetSummaries, 0);
+    // Strava lets this app connect 10 riders until it approves more: others see it grayed out (admins can still connect).
+    const pending = !st.connected && !me.admin;
     $('sStravaBody').innerHTML = st.connected
-      ? '<p style="margin:0 0 8px">Connected' + (st.name ? ' as <b>' + esc(st.name) + '</b>' : '') + '.</p>' +
+      ? '<p style="margin:0 0 8px">Connected' + (st.name ? ' as <b>' + esc(st.name) + '</b>' : '') + '. Any ride you post there can be graphed too.</p>' +
         '<button onclick="disconnectStrava()">Disconnect Strava</button>'
+      : (pending ? '<p class="muted" style="margin:0 0 8px"><b>Pending Strava expansion.</b> Strava lets this app connect only 10 riders until it approves more. Use Peloton above in the meantime.</p>' : '') +
       // Strava's official "Connect with Strava" button (strava/, from their brand guidelines page); plain button until it's there.
-      : '<button type="button" class="stravaBtn" onclick="connectStrava()" aria-label="Connect with Strava">' +
+        '<button type="button" class="stravaBtn"' + (pending ? ' disabled style="opacity:.4;cursor:not-allowed"' : '') + ' onclick="connectStrava()" aria-label="Connect with Strava">' +
         '<img src="strava/btn_strava_connect_with_orange.svg" alt="Connect with Strava" height="48" ' +
         'onerror="this.parentNode.outerHTML=\'<button class=&quot;primary&quot; style=&quot;background:#fc4c02;border-color:#fc4c02&quot; onclick=&quot;connectStrava()&quot;>Connect Strava</button>\'"></button>';
   }
@@ -2914,12 +2911,13 @@
     const on = !!me.rider.powerSave, rs = me.rider.powerRides || [];
     $('pPower').checked = on;
     const day = t => new Date(t * 1000).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+    // Rides Sync is set up in one place, the Sync panel: this only points there.
+    const setup = '<a href="#" onclick="event.preventDefault(); showTab(\'Sync\')">Set up Rides Sync ›</a>';
     $('sPowerBody').innerHTML = !on
-      ? '<p class="muted" style="margin:0">Off: nothing is saved. Turning it off later deletes your saved rides.</p>'
+      ? '<p class="muted" style="margin:0">Off: nothing is saved. Turn it on, then sync with <b>Rides Sync</b> (' + setup + '): each sync saves your newest 5 classes.</p>'
       : (rs.length
           ? '<p style="margin:0 0 6px">Saved: ' + rs.map(r => { const c = findClass(r.c); return esc(c ? c.title : 'a ride') + ' (' + esc(day(r.at)) + ')'; }).join(', ') + '.</p>'
-          : '<p style="margin:0 0 6px">Your next <b>Rides Sync</b> saves the power from your newest 5 rides. ' +
-            'Set up Rides Sync before Dec 4? Update the bookmark first (<a href="#" onclick="event.preventDefault(); showTab(\'Sync\')">Sync options</a>): older ones don\'t read power.</p>') +
+          : '<p style="margin:0 0 6px">Your next <b>Rides Sync</b> saves your newest 5 classes. Not set up yet, or set up before Dec 4? ' + setup + '</p>') +
         '<p class="muted" style="margin:6px 0 0;font-size:13px">Turning this off deletes your saved rides right away.</p>';
     updateSetSummaries();
   }
@@ -3513,7 +3511,7 @@
       // A class you've ridden, with no way yet to show your power on it: point to Saved power, once per visit.
       const c = findClass(id), st = (me.rider && me.rider.strava) || {};
       if (c && (c.done || c.rodeAt) && !me.rider.powerSave && !st.connected && !powerNudged) {
-        powerNudged = true; toast('Ride graph copied. Want your own power on it? Turn on Saved power in Settings ⚙.');
+        powerNudged = true; toast('Ride graph copied. Want your own power on it? Settings ⚙ › Graphs.');
       } else toast('Ride graph copied.');
     } catch (e) {
       const why = (e && e.message) ? ' (' + e.message + ')' : '';
