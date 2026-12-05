@@ -61,12 +61,12 @@
   // giving up, and then say what was being read so a blip can be told from a real problem.
   const wait = ms => new Promise(ok => setTimeout(ok, ms));
   let doing = 'your Peloton account';
-  const api = async p => {
+  const api = async (p, quick) => {   // quick: no waiting and asking again (used when reading around a broken ride)
     let r = null;
     for (let tries = 0; ; tries++) {
       r = await call(p, token);
       for (let i = 1; r.status === 401 && i < found.length; i++) { token = found[i].t; r = await call(p, token); }   // try the next token
-      if (!(r.status >= 500 || r.status === 429) || tries >= 2) break;
+      if (!(r.status >= 500 || r.status === 429) || tries >= 2 || quick) break;
       await wait(tries ? 3000 : 1000);
     }
     if (r.status === 401) throw new Error('Peloton says you are signed out. Sign in on this page and try again.');
@@ -111,9 +111,34 @@
       try { saved = Number(localStorage.getItem(KEY)) || 0; } catch (e) {}
       const full = /rpzfull/.test(location.hash) || !saved;
       const cutoff = full ? 0 : saved - 7 * 86400;
-      const base = '/api/user/' + me.id + '/workouts?joins=peloton.ride,peloton.ride.instructor&limit=100&sort_by=-created&page=';
+      const at = (limit, page) => '/api/user/' + me.id + '/workouts?joins=peloton.ride,peloton.ride.instructor&limit=' + limit +
+        '&sort_by=-created&page=' + page;
+      // A page Peloton can't return (it answers 500 every time, seen around one rider's 2,100th workout) is read again
+      // in pieces of 10, then 1, and only the workouts Peloton still can't return are skipped and counted.
+      let skipped = 0;
+      const rescue = async (offset, size) => {
+        const step = size > 10 ? 10 : 1;
+        let out = [];
+        for (let i = 0; i < size; i += step) {
+          try { out = out.concat((await api(at(step, (offset + i) / step), true)).data || []); }
+          catch (e) {
+            if (!/answered 5/.test(e.message)) throw e;
+            if (step > 1) out = out.concat(await rescue(offset + i, step));
+            else if (++skipped > 20) throw e;   // not one broken ride: Peloton is down
+          }
+        }
+        return out;
+      };
+      const page = async q => {
+        try { return await api(at(100, q)); }
+        catch (e) {
+          if (!/answered 5/.test(e.message)) throw e;
+          say('Peloton has trouble with some of your rides around number ' + (q * 100 + 1) + '. Reading around them…');
+          return { data: await rescue(q * 100, 100) };
+        }
+      };
       doing = 'your newest rides';
-      const first = await api(base + 0);
+      const first = await page(0);
       const pages = Math.min(first.page_count || 1, 200)   // up to 20,000 workouts;
       let all = first.data || [];
       const older = r => { const d = r.data || []; return !d.length || d[d.length - 1].start_time < cutoff; };
@@ -122,14 +147,14 @@
           say('Reading all your rides… ' + Math.min(p * 100, first.total || 0) + ' of ' + (first.total || '?'));
           doing = 'your rides (pages ' + (p + 1) + ' to ' + Math.min(p + 4, pages) + ' of ' + pages + ')';
           const batch = [];
-          for (let q = p; q < Math.min(p + 4, pages); q++) batch.push(api(base + q));
+          for (let q = p; q < Math.min(p + 4, pages); q++) batch.push(page(q));
           (await Promise.all(batch)).forEach(r => { all = all.concat(r.data || []); });
         }
       } else {
         for (let p = 1, last = first; p < pages && !older(last); p++) {   // newest first, until past the cutoff
           say('Reading your newest rides… page ' + (p + 1));
           doing = 'your newest rides (page ' + (p + 1) + ')';
-          last = await api(base + p);
+          last = await page(p);
           all = all.concat(last.data || []);
         }
         all = all.filter(w => w.start_time >= cutoff);
@@ -178,7 +203,8 @@
         pw = got.length ? await pack(JSON.stringify(got)) : '-';
         try { localStorage.setItem(SENT, JSON.stringify(got.map(g => g.w).concat(sent).slice(0, 20))); } catch (e) {}
       }
-      say((full ? 'Found ' + (rows.length - 1) + ' cycling classes.' : (rows.length - 1) + ' recent cycling classes.') + ' Opening RPZ Challenges…');
+      say((full ? 'Found ' + (rows.length - 1) + ' cycling classes.' : (rows.length - 1) + ' recent cycling classes.') +
+        (skipped ? ' (Skipped ' + skipped + ' workout' + (skipped === 1 ? '' : 's') + ' Peloton couldn\'t read.)' : '') + ' Opening RPZ Challenges…');
       try { if (newest > saved) localStorage.setItem(KEY, String(newest)); } catch (e) {}
       location.href = APP + '#pz=' + data + '&f=' + (full ? 1 : 0) + '&from=' + cutoff + '&u=' + encodeURIComponent(me.username || '') +
         (pw ? '&pw=' + pw : '') + '&v=' + VERSION;
