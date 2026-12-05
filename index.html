@@ -226,6 +226,16 @@
     #pRide .rClass { font-weight:600; }
     #pRide .rClock { font-size:22px; font-weight:700; margin:10px 0 8px; font-variant-numeric:tabular-nums; }
     #pRide .rClock.go { color:#16a34a; font-size:26px; }
+    /* Last 10 seconds: the count runs inside a lavender Start button (Peloton's start-button color), each number a
+       little bigger; at zero it reads ▶ Start. */
+    #pRide .rStart { display:inline-flex; align-items:center; justify-content:center; min-width:150px; padding:8px 22px;
+      border-radius:999px; background:#c4b5fd; color:#2e1065; text-decoration:none; font-weight:800; line-height:1.1;
+      box-shadow:0 2px 10px rgba(124,58,237,.35); animation:rPop .35s ease-out; }
+    #pRide .rStart.go { animation:rPop .35s ease-out, rGlow 1.2s ease-in-out .35s infinite alternate; }
+    @keyframes rPop { from { transform:scale(.85); } 60% { transform:scale(1.08); } to { transform:scale(1); } }
+    @keyframes rGlow { from { box-shadow:0 2px 10px rgba(124,58,237,.35); } to { box-shadow:0 2px 22px rgba(124,58,237,.75); } }
+    #pRide .rChat { display:inline-flex; align-items:center; gap:6px; margin:0 0 10px; padding:5px 12px; border-radius:8px;
+      background:#5865f2; color:#fff; font-size:14px; font-weight:600; text-decoration:none; }
     #pRide .seg { margin:2px 0 8px; }
     #pRide .rWho { font-size:14px; }
     .listbar { display:flex; align-items:center; gap:10px; margin:0 0 10px; }
@@ -1970,10 +1980,28 @@
     const mmss = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
     if (left > 86400) { const d = Math.floor(left / 86400), h = Math.floor(left % 86400 / 3600); return { text: 'Starts in ' + d + 'd ' + h + 'h', tick: 60 }; }
     if (left > 3600) { const h = Math.floor(left / 3600), m = Math.floor(left % 3600 / 60); return { text: 'Starts in ' + h + 'h ' + m + 'm', tick: 30 }; }
-    if (left > 0) return { text: 'Starts in ' + mmss(Math.ceil(left)), tick: 1, soon: true };
-    if (left > -90) return { text: '▶ Press play now!', tick: 1, go: true };
+    if (left > 10) return { text: 'Starts in ' + mmss(Math.ceil(left)), tick: 1, soon: true };
+    if (left > 0) return { text: String(Math.ceil(left)), tick: 1, soon: true, final: Math.ceil(left) };
+    if (left > -90) return { text: '▶ Start', tick: 1, go: true };
     if (-left < len) return { text: 'Started ' + mmss(-left) + ' ago', tick: 1 };
     return { text: 'Ride over. See you next Saturday!', tick: 0 };
+  }
+  // The clock line: text, or in the last 10 seconds and the first 90 after the start, the lavender Start button
+  // (opens the class in Peloton). The number grows each second.
+  const RIDE_CHAT = 'https://discord.gg/qXVsbgKFw';   // #ride-chatter: talk during the class
+  function rideClockHtml(k) {
+    if (!k.final && !k.go) return esc(k.text);
+    const size = k.go ? 30 : 22 + (10 - k.final) * 2;
+    return '<a class="rStart' + (k.go ? ' go' : '') + '" href="' + PELOTON_CLASS(RIDE.class.id) + '" target="_blank" rel="noopener"' +
+      ' style="font-size:' + size + 'px" title="Open the class in Peloton">' + esc(k.text) + '</a>';
+  }
+  let rideCheered = '';
+  function rideCheer(k) {   // one confetti burst from the Start button when the countdown hits zero (🎉 setting)
+    if (!k.go || rideCheered === RIDE.ride.id) return;
+    rideCheered = RIDE.ride.id;
+    if (RIDE.ride.startsAt - rideNow() < -5 || !partyOn()) return;   // only when I watched it reach zero
+    const b = document.querySelector('#rideClock .rStart');
+    if (b) { burstAt(b, 70); shower(60); }
   }
   function renderRide() {
     const box = $('pRide'), r = RIDE;
@@ -1993,7 +2021,9 @@
         '<div class="rClass">' + (c.done ? '<span class="done">✓ </span>' : '') + esc(c.title) + '</div>' +
         '<div class="muted">' + esc(c.instructor) + ' · ' + esc(r.program.name) + ', Week ' + r.program.week + '</div>' +
         '<div class="muted">' + esc(day + ' · ' + time) + '</div>' +
-        '<div class="rClock' + (clock.go ? ' go' : '') + '" id="rideClock">' + clock.text + '</div>' +
+        '<div class="rClock' + (clock.go ? ' go' : '') + '" id="rideClock">' + rideClockHtml(clock) + '</div>' +
+        (left < 3600 && clock.tick ? '<a class="btn rChat" href="' + RIDE_CHAT + '" target="_blank" rel="noopener"' +
+          ' title="Chat during the class in the RedditPZ Discord">💬 #ride-chatter</a>' : '') +
         '<div class="seg">' + st('in', 'In') + st('maybe', 'Maybe') + st('out', 'Out') + '</div>' +
         '<div class="rWho">' + (ins.length || maybes.length
           ? '<span style="cursor:pointer" onclick="rideWhoOpen=!rideWhoOpen; renderRide()"><b>' + ins.length + ' in</b>' +
@@ -2007,12 +2037,15 @@
     box.classList.toggle('open', open);
     box.classList.remove('hidden');
     if (open && clock.tick) rideTimer = setTimeout(rideTick, clock.tick * 1000);
+    if (open) rideCheer(clock);
   }
   function rideTick() {   // updates just the clock line, once a second in the last hour
     const k = rideClock(), el = $('rideClock');
     if (!el) return;
     if (!k.tick) return renderRide();
-    el.textContent = k.text; el.classList.toggle('go', !!k.go);
+    if (k.text !== el.textContent) { el.innerHTML = rideClockHtml(k); el.classList.toggle('go', !!k.go); }
+    if (!$('pRide').querySelector('.rChat') && RIDE.ride.startsAt - rideNow() < 3600) return renderRide();   // the last hour: add the chat button
+    rideCheer(k);
     rideTimer = setTimeout(rideTick, k.tick * 1000);
   }
   async function rideRsvp(k) {
