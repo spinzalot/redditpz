@@ -1992,17 +1992,13 @@
     return { text: 'Ride over. See you next Saturday!', tick: 0 };
   }
   // The clock line: text, or in the last 10 seconds and the first 90 after the start, the lavender Start button
-  // (opens the class's Sourdough timer; after the start, #at= starts it where the group is). The number grows each second.
+  // (opens the class's Sourdough timer). The number grows each second.
   const RIDE_CHAT = 'https://discord.com/channels/993610078823387196/1230570741221818538';   // #ride-chatter: talk during the class
   function rideClockHtml(k) {
     if (!k.final && !k.go) return esc(k.text);
     const size = k.go ? 30 : 22 + (10 - k.final) * 2;
     return '<a class="rStart' + (k.go ? ' go' : '') + '" href="' + TIMER_TOOL(RIDE.class.id) + '" target="_blank" rel="noopener"' +
-      ' onclick="rideStartTap(this)" style="font-size:' + size + 'px" title="Open the class timer">' + esc(k.text) + '</a>';
-  }
-  function rideStartTap(a) {   // tapped after the start: the timer picks up where the group is
-    const at = Math.floor(rideNow() - RIDE.ride.startsAt);
-    a.href = TIMER_TOOL(RIDE.class.id) + (at > 0 ? '#at=' + at : '');
+      ' style="font-size:' + size + 'px" title="Open the class timer">' + esc(k.text) + '</a>';
   }
   let rideCheered = '';
   function rideCheer(k) {   // one confetti burst from the Start button when the countdown hits zero (🎉 setting)
