@@ -597,6 +597,17 @@
 
     <div id="pSettings" class="hidden">
       <div class="setHead"><h2>Settings<button type="button" class="hq" onclick="event.stopPropagation(); event.preventDefault(); openHelp('settings')" aria-label="Help" title="Help">?</button></h2><button type="button" class="setX" onclick="closeSettings()" aria-label="Close settings">✕</button></div>
+      <details class="card set" name="settings" id="setFeedback" ontoggle="setToggled(this)">
+        <summary><h3>💬 Feedback</h3><span class="setSum">Beta: goes straight to Jim</span></summary>
+        <div class="setBody">
+        <p class="muted" style="margin:0 0 8px;font-size:14px">Something broken, confusing, or an idea? Tell me here. It goes straight to Jim (spinzalot)
+          with your Peloton username and what the app was showing, so I can follow up. For screenshots, DM me on Discord.</p>
+        <textarea id="fbText" rows="4" maxlength="2000" placeholder="What happened, or what would help?"
+                  style="width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:10px"></textarea>
+        <div class="row" style="gap:10px;align-items:center;margin-top:6px"><button class="primary" id="fbSend" onclick="sendFeedback()">Send</button>
+          <span class="muted" id="fbMsg" style="font-size:13px"></span></div>
+        </div>
+      </details>
       <details class="card set" name="settings" id="setClasses" ontoggle="setToggled(this)">
         <summary><h3>Classes</h3><span class="setSum" id="sumClasses"></span></summary>
         <div class="setBody">
@@ -672,6 +683,9 @@
         <input id="admQ" type="text" enterkeyhint="search" autocomplete="off" autocapitalize="off" placeholder="Search Peloton usernames" oninput="admSearch()" style="margin-top:8px">
         <div class="muted" id="admNote" style="font-size:12px;margin:6px 0 4px"></div>
         <div id="admRows" class="chips"><span class="muted">Loading…</span></div>
+        <div class="setSub" style="margin-top:18px">Feedback</div>
+        <div class="row" style="gap:8px"><button type="button" onclick="loadFeedback()">Show feedback</button></div>
+        <div id="admFeedback"></div>
         <div class="setSub" style="margin-top:18px">Usage and D1 cost</div>
         <div class="row" style="gap:8px"><button type="button" onclick="loadUsage()">Show usage</button>
           <button type="button" onclick="loadUsage(true)" title="Fetch Cloudflare's own daily totals for the last 30 days (needs the CF_ANALYTICS_TOKEN secret)">Import from Cloudflare</button></div>
@@ -2900,6 +2914,35 @@
     if (!/activity:read_all/.test(q.get('scope') || '')) { toast('Strava needs permission to read your activities. Try Connect Strava again and leave that box checked.'); return; }
     try { toast('Connecting Strava...'); me = await api('stravaConnect', { code: q.get('code') }); renderStrava(); toast('Strava connected.'); }
     catch (e) { showError(e); }
+  }
+  // ----- Beta feedback: Settings › Feedback, read by admins (and posted to Jim's Discord when the webhook is set) -----
+  function feedbackContext() {
+    const ua = navigator.userAgent, dev = /iPhone|iPad/.test(ua) ? 'iPhone/iPad' : /Android/.test(ua) ? 'Android' : /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'other';
+    const br = /CriOS|Chrome\//.test(ua) && !/Edg\//.test(ua) ? 'Chrome' : /Edg\//.test(ua) ? 'Edge' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'browser';
+    const ch = (progress && progress.challenge && progress.challenge.id) || lastChallenge || '';
+    return [ch && 'challenge ' + ch, dev + ' ' + br, innerWidth + 'px', me && me.rider && me.rider.lastSync ? 'synced ' + me.rider.lastSync.slice(0, 10) : 'never synced'].filter(Boolean).join(' · ');
+  }
+  async function sendFeedback() {
+    const t = $('fbText').value.trim();
+    if (t.length < 3) { $('fbMsg').textContent = 'Write a few words first.'; return; }
+    $('fbSend').disabled = true; $('fbMsg').textContent = 'Sending…';
+    try {
+      await api('feedback', { message: t, context: feedbackContext() });
+      $('fbText').value = ''; $('fbMsg').textContent = 'Sent ✓ Thank you!';
+      toast('Thanks! Your feedback went to Jim.');
+    } catch (e) { $('fbMsg').textContent = e.message || String(e); }
+    $('fbSend').disabled = false;
+  }
+  async function loadFeedback() {
+    $('admFeedback').innerHTML = '<p class="muted">Loading…</p>';
+    try {
+      const r = await api('adminFeedback', {});
+      const when = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      $('admFeedback').innerHTML = !r.feedback.length ? '<p class="muted">No feedback yet.</p>' :
+        r.feedback.map(f => '<div style="border-top:1px solid var(--line);padding:8px 0;font-size:14px"><b>' + esc(f.username || '?') + '</b> <span class="muted">' +
+          esc(when(f.created_at)) + '</span><div style="white-space:pre-wrap;margin:4px 0">' + esc(f.message) + '</div>' +
+          (f.context ? '<div class="muted" style="font-size:12px">' + esc(f.context) + '</div>' : '') + '</div>').join('');
+    } catch (e) { $('admFeedback').innerHTML = '<p class="muted">' + esc(e.message || String(e)) + '</p>'; }
   }
   // ----- Saved power: the rider's last 5 rides' power from Peloton, saved by Rides Sync (Settings, off by default) -----
   // Rides Sync runs on Peloton's site; it asks the server whether this is on for the Peloton username (yes or no) and,
