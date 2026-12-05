@@ -2040,14 +2040,17 @@
     return f.name.toLowerCase().indexOf(expected) === 0 ||
       confirm('This file is named "' + f.name + '", not ' + me.rider.pelotonUsername + '_workouts.csv. Sync it anyway?');
   }
-  async function syncFile(f, fromIcon, text) {
+  async function syncFile(f, fromIcon, text, fromAt) {
     if (!fromIcon && !rightName(f)) return;
     $('sBtn').disabled = true; $('sBtn').textContent = 'Syncing... up to a minute';
     syncIconState('spin');
     let ok = false;
     try {
       const slim = slimWorkouts(text || await f.text());
-      const r = await api('sync', { csvText: slim.csv });   // one trip: sync + what's new + refreshed profile
+      // full / from tell the server what this sync covered (a full sync clears challenges owing one). A file sent as
+      // is (unexpected format) says nothing, and the server judges by its size.
+      const cover = slim.asIs ? {} : { full: !!slim.full, from: slim.full ? 0 : Math.max(slim.cutoff || 0, fromAt || 0) };
+      const r = await api('sync', Object.assign({ csvText: slim.csv }, cover));   // one trip: sync + what's new + refreshed profile
       $('sOut').textContent = 'Sent ' + slim.kept + ' of ' + slim.total + ' workouts in the file (' +
         (slim.full ? 'full history' : 'cycling rides from a week before your newest stored ride') + ').\n\n' + r.report;
       $('sDetails').classList.remove('hidden');
@@ -2188,7 +2191,7 @@
       // Nothing newer, and no challenge refreshed since my last sync (a refresh resends recent rides: one I synced
       // before its class was added only gets credit when it's matched again).
       if (newest && newest <= last && !needFullSync(h.from) && !staleChallenges().length) return nothingNew(newest, false, true);
-      await syncFile(null, true, text);
+      await syncFile(null, true, text, h.f ? 0 : h.from);
     } catch (e) { showError(e); }
   }
   const PELOTON_FULL = 'https://members.onepeloton.com/profile/workouts#rpzfull';
@@ -2231,10 +2234,17 @@
   // A full sync (my whole history) is needed when I've never synced, or a challenge refreshed since my last sync added
   // a class that aired before the rides an ordinary sync reads (from `from`: the bookmark's cutoff, else my newest ride
   // less a week). A refresh of only recent classes, like one that aired this week, needs just an ordinary sync.
+  // Only challenges I show count: a hidden one is remembered by the server (fullOwed) and asks once I show it.
   function needFullSync(from) {
     if (!me.rider.lastRideAt) return true;
+    if (owedChallenges().length) return true;
     const cut = from || (me.rider.lastRideAt - 7 * 86400);
-    return staleChallenges().some(c => !(c.addedAirFrom > 0 && c.addedAirFrom >= cut));
+    return staleChallenges().some(c => !c.hidden && !(c.addedAirFrom > 0 && c.addedAirFrom >= cut));
+  }
+  // Shown challenges whose added classes my ordinary syncs couldn't cover (older rides): they need one full sync.
+  function owedChallenges() {
+    const owed = new Set(me.rider.fullOwed || []);
+    return me.challenges.filter(c => !c.hidden && owed.has(c.id));
   }
 
   // Keeps only cycling rides (and only recent ones unless a full sync is needed) and the six columns matching uses.
@@ -2242,13 +2252,14 @@
     const rows = parseCsv(text);
     const head = (rows.shift() || []).map(h => String(h).trim().toLowerCase());
     const idx = NEED_COLS.map(n => head.indexOf(n.toLowerCase()));
-    if (idx.some(i => i < 0)) return { csv: text, kept: rows.length, total: rows.length, full: true };  // unexpected format: send as is
+    if (idx.some(i => i < 0)) return { csv: text, kept: rows.length, total: rows.length, full: true, asIs: true };  // unexpected format: send as is
     const full = needFullSync() || $('sFull').checked;
     const cutoff = full ? -Infinity : me.rider.lastRideAt - 7 * 86400;
     const keep = rows.filter(r => r.length > idx[3] && String(r[idx[3]]).trim().toLowerCase() === 'cycling' &&
                                   (full || (tsEpoch(r[idx[0]]) ?? Infinity) >= cutoff));
     const newest = rows.reduce((m, r) => String(r[idx[3]] || '').trim().toLowerCase() === 'cycling' ? Math.max(m, tsEpoch(r[idx[0]]) || 0) : m, 0);
-    return { csv: toCsv([NEED_COLS].concat(keep.map(r => idx.map(i => r[i])))), kept: keep.length, total: rows.length, full: full, newest: newest };
+    return { csv: toCsv([NEED_COLS].concat(keep.map(r => idx.map(i => r[i])))), kept: keep.length, total: rows.length, full: full, newest: newest,
+      cutoff: full ? 0 : cutoff };
   }
 
   function parseCsv(text) {
@@ -2281,11 +2292,15 @@
 
   // Banner on Progress when a challenge changed since my last sync.
   function checkSyncPrompt() {
-    const stale = me.rider.lastSync ? staleChallenges().filter(c => !c.hidden) : [];
-    $('syncDot').classList.toggle('hidden', !!me.rider.lastSync && !stale.length);
-    if (!stale.length) { $('pSyncPrompt').classList.add('hidden'); return; }
-    $('pSyncPrompt').innerHTML = '📣 <b>' + stale.map(c => esc(c.name)).join(', ') + '</b> ' +
-      (stale.length === 1 ? 'was' : 'were') + ' added or updated since your last sync. Sync to get credit for rides you\'ve already done. ' +
+    const owed = me.rider.lastSync ? owedChallenges() : [];
+    const stale = me.rider.lastSync ? staleChallenges().filter(c => !c.hidden && !owed.includes(c)) : [];
+    $('syncDot').classList.toggle('hidden', !!me.rider.lastSync && !stale.length && !owed.length);
+    if (!stale.length && !owed.length) { $('pSyncPrompt').classList.add('hidden'); return; }
+    const names = l => '<b>' + l.map(c => esc(c.name)).join(', ') + '</b>';
+    $('pSyncPrompt').innerHTML = '📣 ' +
+      (stale.length ? names(stale) + ' ' + (stale.length === 1 ? 'was' : 'were') + ' added or updated since your last sync. Sync to get credit for rides you\'ve already done. ' : '') +
+      (owed.length ? 'To count rides you did before ' + names(owed) + ' ' + (owed.length === 1 ? 'was' : 'were') +
+        ' added, sync your full history once (the app walks you through it).' : '') +
       '<p style="margin:8px 0 0"><button class="primary" onclick="syncTap()">Sync now</button></p>';
     $('pSyncPrompt').classList.remove('hidden');
   }
