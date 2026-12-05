@@ -1970,8 +1970,13 @@
     try {
       const t0 = Date.now(), r = await api('groupRide', { key: 'sat' }), t1 = Date.now();
       rideSkew = r.now - (t0 + t1) / 2;
-      RIDE = r; renderRide();
-      if (new URLSearchParams(location.search).get('ride')) { rideOpen = true; renderRide(); $('pRide').scrollIntoView({ block: 'start' }); }
+      RIDE = r;
+      // ?ridedemo=80: a private rehearsal on this device only, starting this Saturday's card 80 seconds from now
+      // (real class, Start and #ride-chatter buttons; RSVPs still go to the real ride).
+      const demo = Number(new URLSearchParams(location.search).get('ridedemo'));
+      if (demo > 0 && r.class) { r.ride = Object.assign({}, r.ride, { startsAt: rideNow() + demo }); rideOpen = true; toast('Countdown rehearsal: starts in ' + demo + ' seconds (only on this device).'); }
+      renderRide();
+      if (new URLSearchParams(location.search).get('ride') || demo > 0) { rideOpen = true; renderRide(); $('pRide').scrollIntoView({ block: 'start' }); }
     } catch (e) { /* the card is extra: stay quiet */ }
   }
   const rideNow = () => (Date.now() + rideSkew) / 1000;
