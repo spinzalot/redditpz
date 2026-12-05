@@ -2121,7 +2121,7 @@
     const newest = newestRide(text);
     let last = me.rider.lastRideAt || 0;
     try { last = Math.max(last, Number(localStorage.getItem(newestKey())) || 0); } catch (e) {}
-    if (!newest || newest > last || needFullSync()) return syncFile(f, true, text);
+    if (!newest || newest > last || needFullSync() || staleChallenges().length) return syncFile(f, true, text);
     nothingNew(newest, remembered);
   }
   function newestRide(text) {   // newest cycling ride in the file, epoch seconds
@@ -2180,12 +2180,14 @@
       if (me.rider.powerSave && (h.v || 1) < RIDES_SYNC_VERSION)   // Saved power on, but an older bookmark (from &v=)
         toast('Your Rides Sync bookmark is an older version' + (h.pw == null ? ', so it didn\'t save your power' : '') + '. Update it from Sync options, then sync again.');
       // A partial list would clear the "changed" flag, or leave a gap if it doesn't reach back to my last stored ride.
-      if (!h.f && (needFullSync() || $('sFull').checked || h.from > (me.rider.lastRideAt || 0))) return askFullFromPeloton();
+      if (!h.f && (needFullSync(h.from) || $('sFull').checked || h.from > (me.rider.lastRideAt || 0))) return askFullFromPeloton();
       const text = await unpackHandoff(h.d);
       const newest = newestRide(text);
       let last = me.rider.lastRideAt || 0;
       try { last = Math.max(last, Number(localStorage.getItem(newestKey())) || 0); } catch (e) {}
-      if (newest && newest <= last && !needFullSync()) return nothingNew(newest, false, true);
+      // Nothing newer, and no challenge refreshed since my last sync (a refresh resends recent rides: one I synced
+      // before its class was added only gets credit when it's matched again).
+      if (newest && newest <= last && !needFullSync(h.from) && !staleChallenges().length) return nothingNew(newest, false, true);
       await syncFile(null, true, text);
     } catch (e) { showError(e); }
   }
@@ -2226,7 +2228,14 @@
     const last = Date.parse(me.rider.lastSync || '');
     return me.challenges.filter(c => c.refreshedOn && (isNaN(last) || Date.parse(c.refreshedOn) > last));
   }
-  function needFullSync() { return !me.rider.lastRideAt || staleChallenges().length > 0; }
+  // A full sync (my whole history) is needed when I've never synced, or a challenge refreshed since my last sync added
+  // a class that aired before the rides an ordinary sync reads (from `from`: the bookmark's cutoff, else my newest ride
+  // less a week). A refresh of only recent classes, like one that aired this week, needs just an ordinary sync.
+  function needFullSync(from) {
+    if (!me.rider.lastRideAt) return true;
+    const cut = from || (me.rider.lastRideAt - 7 * 86400);
+    return staleChallenges().some(c => !(c.addedAirFrom > 0 && c.addedAirFrom >= cut));
+  }
 
   // Keeps only cycling rides (and only recent ones unless a full sync is needed) and the six columns matching uses.
   function slimWorkouts(text) {
