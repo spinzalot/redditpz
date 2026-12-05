@@ -2910,16 +2910,22 @@
     if (!$('pPower') || !me || !me.rider) return;
     const on = !!me.rider.powerSave, rs = me.rider.powerRides || [];
     $('pPower').checked = on;
-    const day = t => new Date(t * 1000).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
     // Rides Sync is set up in one place, the Sync panel: this only points there.
     const setup = '<a href="#" onclick="event.preventDefault(); showTab(\'Sync\')">Set up Rides Sync ›</a>';
     $('sPowerBody').innerHTML = !on
       ? '<p class="muted" style="margin:0">Off: nothing is saved. Turn it on, then sync with <b>Rides Sync</b> (' + setup + '): each sync saves your newest 5 classes.</p>'
       : (rs.length
-          ? '<p style="margin:0 0 6px">Saved: ' + rs.map(r => { const c = findClass(r.c); return esc(c ? c.title : 'a ride') + ' (' + esc(day(r.at)) + ')'; }).join(', ') + '.</p>'
+          ? '<p style="margin:0 0 6px">' + savedSpan(rs) + '</p>'
           : '<p style="margin:0 0 6px">Your next <b>Rides Sync</b> saves your newest 5 classes. Not set up yet, or set up before Dec 4? ' + setup + '</p>') +
         '<p class="muted" style="margin:6px 0 0;font-size:13px">Turning this off deletes your saved rides right away.</p>';
     updateSetSummaries();
+  }
+  // One line for the saved rides: "5 rides saved · Dec 4 – Dec 5" (one date when they're all the same day).
+  function savedSpan(rs) {
+    const d = t => new Date(t * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const ts = rs.map(r => r.at).filter(Boolean), lo = Math.min(...ts), hi = Math.max(...ts);
+    const when = !ts.length ? '' : ' · ' + (d(lo) === d(hi) ? d(lo) : d(lo) + ' – ' + d(hi));
+    return '<b>' + rs.length + ' ride' + (rs.length === 1 ? '' : 's') + ' saved</b>' + esc(when);
   }
   async function setPowerSave(on) {
     if (!on && (me.rider.powerRides || []).length &&
