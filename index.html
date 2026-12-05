@@ -685,7 +685,7 @@
         <div id="admRows" class="chips"><span class="muted">Loading…</span></div>
         <div class="setSub" style="margin-top:18px">Feedback</div>
         <div class="row" style="gap:8px"><button type="button" onclick="loadFeedback()">Show feedback</button></div>
-        <div id="admFeedback"></div>
+        <div id="admFeedback" style="max-height:360px;overflow-y:auto;-webkit-overflow-scrolling:touch"></div>
         <div class="setSub" style="margin-top:18px">Usage and D1 cost</div>
         <div class="row" style="gap:8px"><button type="button" onclick="loadUsage()">Show usage</button>
           <button type="button" onclick="loadUsage(true)" title="Fetch Cloudflare's own daily totals for the last 30 days (needs the CF_ANALYTICS_TOKEN secret)">Import from Cloudflare</button></div>
@@ -2935,14 +2935,26 @@
   }
   async function loadFeedback() {
     $('admFeedback').innerHTML = '<p class="muted">Loading…</p>';
-    try {
-      const r = await api('adminFeedback', {});
-      const when = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-      $('admFeedback').innerHTML = !r.feedback.length ? '<p class="muted">No feedback yet.</p>' :
-        r.feedback.map(f => '<div style="border-top:1px solid var(--line);padding:8px 0;font-size:14px"><b>' + esc(f.username || '?') + '</b> <span class="muted">' +
-          esc(when(f.created_at)) + '</span><div style="white-space:pre-wrap;margin:4px 0">' + esc(f.message) + '</div>' +
-          (f.context ? '<div class="muted" style="font-size:12px">' + esc(f.context) + '</div>' : '') + '</div>').join('');
-    } catch (e) { $('admFeedback').innerHTML = '<p class="muted">' + esc(e.message || String(e)) + '</p>'; }
+    try { showFeedback(await api('adminFeedback', {})); }
+    catch (e) { $('admFeedback').innerHTML = '<p class="muted">' + esc(e.message || String(e)) + '</p>'; }
+  }
+  // Newest first, in a box that scrolls on its own (up to 50 notes); each with a Delete (asks first).
+  function showFeedback(r) {
+    const when = t => new Date(t).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    $('admFeedback').innerHTML = !r.feedback.length ? '<p class="muted">No feedback yet.</p>' :
+      '<p class="muted" style="font-size:12px;margin:0 0 4px">' + r.feedback.length + ' note' + (r.feedback.length === 1 ? '' : 's') + (r.feedback.length >= 50 ? ' (newest 50)' : '') + '</p>' +
+      r.feedback.map(f => '<div style="border-top:1px solid var(--line);padding:8px 0;font-size:14px">' +
+        '<div style="display:flex;gap:8px;align-items:baseline"><b>' + esc(f.username || '?') + '</b> <span class="muted">' + esc(when(f.created_at)) + '</span>' +
+        '<button type="button" style="margin-left:auto;font-size:12px;padding:2px 8px" onclick="deleteFeedback(' + Number(f.id) + ', this)">Delete</button></div>' +
+        '<div style="white-space:pre-wrap;margin:4px 0">' + esc(f.message) + '</div>' +
+        (f.context ? '<div class="muted" style="font-size:12px">' + esc(f.context) + '</div>' : '') + '</div>').join('');
+  }
+  async function deleteFeedback(id, btn) {
+    const who = btn.closest('div').querySelector('b').textContent;
+    if (!confirm('Delete this note from ' + who + '? This can\'t be undone.')) return;
+    btn.disabled = true;
+    try { showFeedback(await api('adminFeedbackDelete', { id: id })); toast('Note deleted.'); }
+    catch (e) { btn.disabled = false; showError(e); }
   }
   // ----- Saved power: the rider's last 5 rides' power from Peloton, saved by Rides Sync (Settings, off by default) -----
   // Rides Sync runs on Peloton's site; it asks the server whether this is on for the Peloton username (yes or no) and,
