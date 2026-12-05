@@ -24,7 +24,7 @@
 (() => {
   const APP = 'https://spinzalot.github.io/redditpz/';
   const POWER_ON = 'https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on?u=';
-  const VERSION = 3;   // sent as &v= so the app can tell an older bookmark (none before Dec 4: 1; Dec 4 first Saved power: 2)
+  const VERSION = 4;   // sent as &v= so the app can tell an older bookmark (none: before Dec 4; 4: saved rides carry the class title)
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;z-index:2147483647;top:12px;left:12px;right:12px;margin:0 auto;max-width:440px;padding:14px 16px;' +
     'background:#fff;color:#111;font:15px/1.45 -apple-system,system-ui,sans-serif;border:2px solid #0d9488;border-radius:12px;' +
@@ -87,7 +87,7 @@
   };
   const STEP = 5;
   // One class's power, cadence and heart rate, one reading per STEP seconds of pedaling time, and the FTP used.
-  const powerOf = async (w, rideId, meFtp) => {
+  const powerOf = async (w, ride, meFtp) => {
     const [g, d] = await Promise.all([api('/api/workout/' + w.id + '/performance_graph?every_n=' + STEP),
       api('/api/workout/' + w.id).catch(() => ({}))]);
     const secs = g.seconds_since_pedaling_start || [], n = secs.length ? Math.round(secs[secs.length - 1] / STEP) + 1 : 0;
@@ -99,7 +99,8 @@
       return out;
     };
     const ftp = (d.ftp_info && d.ftp_info.ftp) || meFtp || 0;
-    return { w: w.id, c: rideId, at: w.start_time, ftp: Math.round(ftp), s: STEP, p: series('output'), h: series('heart_rate'), r: series('cadence') };
+    return { w: w.id, c: ride.id, t: ride.title || '', m: Math.round((ride.duration || 0) / 60), at: w.start_time, ftp: Math.round(ftp), s: STEP,
+      p: series('output'), h: series('heart_rate'), r: series('cadence') };
   };
 
   (async () => {
@@ -192,13 +193,13 @@
           if (seen.has(w.id) || picks.length >= 5) return;
           seen.add(w.id);
           if (w.fitness_discipline !== 'cycling' || w.status !== 'COMPLETE' || !/^[0-9a-f]{32}$/.test(ride.id || '') || !(w.total_work > 0)) return;
-          picks.push({ w: w, id: ride.id });
+          picks.push({ w: w, id: ride.id, ride: ride });
         });
         const todo = picks.filter(p => sent.indexOf(p.w.id) < 0);
         const got = [];
         for (let i = 0; i < todo.length; i++) {
           say('Saving the power from your newest rides… ' + (i + 1) + ' of ' + todo.length);
-          try { got.push(await powerOf(todo[i].w, todo[i].id, me.cycling_ftp || me.cycling_workout_ftp)); } catch (e) {}
+          try { got.push(await powerOf(todo[i].w, todo[i].ride, me.cycling_ftp || me.cycling_workout_ftp)); } catch (e) {}
         }
         pw = got.length ? await pack(JSON.stringify(got)) : '-';
         try { localStorage.setItem(SENT, JSON.stringify(got.map(g => g.w).concat(sent).slice(0, 20))); } catch (e) {}

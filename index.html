@@ -1320,7 +1320,7 @@
     if (!me || !me.rider || !$('sumClasses')) return;
     $('setAdmin').classList.toggle('hidden', !me.admin);
     $('cTimerSync').classList.toggle('hidden', !me.admin);   // beta, staging only: admins until Sean's live site has #at=
-    $('recentBtn').classList.toggle('hidden', !(me.rider.strava && me.rider.strava.connected));
+    $('recentBtn').classList.toggle('hidden', !((me.rider.strava && me.rider.strava.connected) || (me.rider.powerRides || []).length));
     $('sumClasses').textContent = 'Program rides ' + ($('pPrograms').checked ? 'on' : 'off') + ' · retired ' + ($('pRetired').checked ? 'on' : 'off');
     $('sumNotes').textContent = ['recommendation', 'info'].filter(t => noteTypes[t] !== false).map(t => NOTE_TYPES[t].icon).concat('⚠️').join(' ');
     const vis = { Everyone: 'everyone', Friends: 'friends', Nobody: 'just me' }[me.rider.visibility];
@@ -2150,7 +2150,7 @@
   // The bookmarklet opens this page with the rides in the #fragment (#pz=…&u=<Peloton username>). The fragment
   // never reaches a server. Take it off the address at once, keep it for this tab until signed in, then sync it
   // through the same path as a workouts file.
-  const PELOTON_BOOKMARKLET = "javascript:void((()=>{const F=\"https://spinzalot.github.io/redditpz/\",$=\"https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on?u=\",S=document.createElement(\"div\");S.style.cssText=\"position:fixed;z-index:2147483647;top:12px;left:12px;right:12px;margin:0 auto;max-width:440px;padding:14px 16px;background:#fff;color:#111;font:15px/1.45 -apple-system,system-ui,sans-serif;border:2px solid #0d9488;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.3);white-space:pre-wrap\",S.onclick=()=>S.remove(),document.body.appendChild(S);const g=t=>{S.textContent=\"RPZ: \"+t};if(!/(^|\\.)onepeloton\\.com$/.test(location.hostname)){g(\"Open members.onepeloton.com, sign in, then tap this bookmark there. (Tap to close.)\");return}const L=(t,r)=>{if(t&&t.expiresAt)return Number(t.expiresAt);try{return JSON.parse(atob(r.split(\".\")[1].replace(/-/g,\"+\").replace(/_/g,\"/\"))).exp||0}catch{return 0}},m=[];[localStorage,sessionStorage].forEach(t=>{for(let r=0;r<t.length;r++)try{const n=JSON.parse(t.getItem(t.key(r))),s=n&&(n.body||n),c=s&&(s.access_token||s.token&&s.token.access_token);c&&!m.some(u=>u.t===c)&&m.push({t:c,exp:L(n,c)})}catch{}});const z=Date.now()/1e3;m.sort((t,r)=>(r.exp>z)-(t.exp>z)||r.exp-t.exp);let N=m.length?m[0].t:\"\";const A=(t,r)=>{const n=new AbortController;return setTimeout(()=>n.abort(),15e3),fetch(\"https://api.onepeloton.com\"+t,{credentials:\"include\",headers:r?{Authorization:\"Bearer \"+r}:{},signal:n.signal})},V=t=>new Promise(r=>setTimeout(r,t));let P=\"your Peloton account\";const k=async(t,r)=>{let n=null;for(let s=0;;s++){n=await A(t,N);for(let c=1;n.status===401&&c<m.length;c++)N=m[c].t,n=await A(t,N);if(!(n.status>=500||n.status===429)||s>=2||r)break;await V(s?3e3:1e3)}if(n.status===401)throw new Error(\"Peloton says you are signed out. Sign in on this page and try again.\");if(!n.ok)throw new Error(\"Peloton answered \"+n.status+\" while reading \"+P+(n.status>=500?\". That's a problem on Peloton's side: try again in a few minutes, or sync with your workouts file.\":\".\"));return n.json()},C=t=>String(t).padStart(2,\"0\"),U=t=>{const r=new Date(t*1e3);return r.getUTCFullYear()+\"-\"+C(r.getUTCMonth()+1)+\"-\"+C(r.getUTCDate())+\" \"+C(r.getUTCHours())+\":\"+C(r.getUTCMinutes())+\" (+00:00)\"},W=t=>'\"'+String(t??\"\").replace(/\"/g,'\"\"')+'\"',J=t=>{let r=\"\";for(let n=0;n<t.length;n+=32768)r+=String.fromCharCode.apply(null,t.subarray(n,n+32768));return btoa(r).replace(/\\+/g,\"-\").replace(/\\//g,\"_\").replace(/=+$/,\"\")},j=async t=>window.CompressionStream?\"1.\"+J(new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream(\"deflate-raw\"))).arrayBuffer())):\"0.\"+J(new TextEncoder().encode(t)),E=5,Y=async(t,r,n)=>{const[s,c]=await Promise.all([k(\"/api/workout/\"+t.id+\"/performance_graph?every_n=\"+E),k(\"/api/workout/\"+t.id).catch(()=>({}))]),u=s.seconds_since_pedaling_start||[],w=u.length?Math.round(u[u.length-1]/E)+1:0,_=h=>{const f=(s.metrics||[]).find(d=>d.slug===h),l=f&&f.values||[];if(!l.length)return[];const O=new Array(w).fill(0);return u.forEach((d,b)=>{const T=Math.round(d/E);T>=0&&T<w&&l[b]!=null&&(O[T]=Math.round(l[b]))}),O},x=c.ftp_info&&c.ftp_info.ftp||n||0;return{w:t.id,c:r,at:t.start_time,ftp:Math.round(x),s:E,p:_(\"output\"),h:_(\"heart_rate\"),r:_(\"cadence\")}};(async()=>{try{g(\"Reading your Peloton account\\u2026\");const t=await k(\"/api/me\"),r=\"rpzSyncedTo:\"+t.id;let n=0;try{n=Number(localStorage.getItem(r))||0}catch{}const s=/rpzfull/.test(location.hash)||!n,c=s?0:n-7*86400,u=(e,o)=>\"/api/user/\"+t.id+\"/workouts?joins=peloton.ride,peloton.ride.instructor&limit=\"+e+\"&sort_by=-created&page=\"+o;let w=0;const _=async(e,o)=>{const i=o>10?10:1;let p=[];for(let a=0;a<o;a+=i)try{p=p.concat((await k(u(i,(e+a)/i),!0)).data||[])}catch(y){if(!/answered 5/.test(y.message))throw y;if(i>1)p=p.concat(await _(e+a,i));else if(++w>20)throw y}return p},x=async e=>{try{return await k(u(100,e))}catch(o){if(!/answered 5/.test(o.message))throw o;return g(\"Peloton has trouble with some of your rides around number \"+(e*100+1)+\". Reading around them\\u2026\"),{data:await _(e*100,100)}}};P=\"your newest rides\";const h=await x(0),f=Math.min(h.page_count||1,200);let l=h.data||[];const O=e=>{const o=e.data||[];return!o.length||o[o.length-1].start_time<c};if(s)for(let e=1;e<f;e+=4){g(\"Reading all your rides\\u2026 \"+Math.min(e*100,h.total||0)+\" of \"+(h.total||\"?\")),P=\"your rides (pages \"+(e+1)+\" to \"+Math.min(e+4,f)+\" of \"+f+\")\";const o=[];for(let i=e;i<Math.min(e+4,f);i++)o.push(x(i));(await Promise.all(o)).forEach(i=>{l=l.concat(i.data||[])})}else{for(let e=1,o=h;e<f&&!O(o);e++)g(\"Reading your newest rides\\u2026 page \"+(e+1)),P=\"your newest rides (page \"+(e+1)+\")\",o=await x(e),l=l.concat(o.data||[]);l=l.filter(e=>e.start_time>=c)}const d=[[\"Workout Timestamp\",\"Instructor Name\",\"Length (minutes)\",\"Fitness Discipline\",\"Title\",\"Class Timestamp\"]];if(l.forEach(e=>{const o=e.ride||e.peloton&&e.peloton.ride||{};e.fitness_discipline!==\"cycling\"||!o.original_air_time||!o.duration||!e.start_time||d.push([U(e.start_time),o.instructor&&o.instructor.name||\"\",Math.round(o.duration/60),\"Cycling\",o.title||\"\",U(o.original_air_time)])}),d.length===1&&s)throw new Error(\"No cycling classes found in your Peloton workouts.\");const b=l.reduce((e,o)=>o.fitness_discipline===\"cycling\"?Math.max(e,o.start_time||0):e,0),T=d.map(e=>e.map(W).join(\",\")).join(JSON.parse('\"\\\\n\"')),Z=await j(T),M=\"rpzPowerSent:\"+t.id;let R=!1,D=!1,B=!1,I=[];try{const e=new AbortController;setTimeout(()=>e.abort(),5e3);const o=await(await fetch($+encodeURIComponent(t.username||\"\"),{signal:e.signal})).json();R=o.on===!0,B=o.fresh===!0,D=!0}catch{}try{(D&&!R||B)&&localStorage.removeItem(M),I=JSON.parse(localStorage.getItem(M)||\"[]\")}catch{}let v=\"\";if(R){const e=new Set,o=[];(h.data||[]).concat(l).forEach(a=>{const y=a.ride||a.peloton&&a.peloton.ride||{};e.has(a.id)||o.length>=5||(e.add(a.id),!(a.fitness_discipline!==\"cycling\"||a.status!==\"COMPLETE\"||!/^[0-9a-f]{32}$/.test(y.id||\"\")||!(a.total_work>0))&&o.push({w:a,id:y.id}))});const i=o.filter(a=>I.indexOf(a.w.id)<0),p=[];for(let a=0;a<i.length;a++){g(\"Saving the power from your newest rides\\u2026 \"+(a+1)+\" of \"+i.length);try{p.push(await Y(i[a].w,i[a].id,t.cycling_ftp||t.cycling_workout_ftp))}catch{}}v=p.length?await j(JSON.stringify(p)):\"-\";try{localStorage.setItem(M,JSON.stringify(p.map(a=>a.w).concat(I).slice(0,20)))}catch{}}g((s?\"Found \"+(d.length-1)+\" cycling classes.\":d.length-1+\" recent cycling classes.\")+(w?\" (Skipped \"+w+\" workout\"+(w===1?\"\":\"s\")+\" Peloton couldn't read.)\":\"\")+\" Opening RPZ Challenges\\u2026\");try{b>n&&localStorage.setItem(r,String(b))}catch{}location.href=F+\"#pz=\"+Z+\"&f=\"+(s?1:0)+\"&from=\"+c+\"&u=\"+encodeURIComponent(t.username||\"\")+(v?\"&pw=\"+v:\"\")+\"&v=3\"}catch(t){g((t.name===\"AbortError\"?\"Peloton didn't answer in time. Try again.\":t.message)+\" (Tap to close.)\")}})()})())";   // built by tools/build-bookmarklet.sh
+  const PELOTON_BOOKMARKLET = "javascript:void((()=>{const F=\"https://spinzalot.github.io/redditpz/\",$=\"https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on?u=\",S=document.createElement(\"div\");S.style.cssText=\"position:fixed;z-index:2147483647;top:12px;left:12px;right:12px;margin:0 auto;max-width:440px;padding:14px 16px;background:#fff;color:#111;font:15px/1.45 -apple-system,system-ui,sans-serif;border:2px solid #0d9488;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.3);white-space:pre-wrap\",S.onclick=()=>S.remove(),document.body.appendChild(S);const g=t=>{S.textContent=\"RPZ: \"+t};if(!/(^|\\.)onepeloton\\.com$/.test(location.hostname)){g(\"Open members.onepeloton.com, sign in, then tap this bookmark there. (Tap to close.)\");return}const L=(t,r)=>{if(t&&t.expiresAt)return Number(t.expiresAt);try{return JSON.parse(atob(r.split(\".\")[1].replace(/-/g,\"+\").replace(/_/g,\"/\"))).exp||0}catch{return 0}},w=[];[localStorage,sessionStorage].forEach(t=>{for(let r=0;r<t.length;r++)try{const n=JSON.parse(t.getItem(t.key(r))),s=n&&(n.body||n),c=s&&(s.access_token||s.token&&s.token.access_token);c&&!w.some(u=>u.t===c)&&w.push({t:c,exp:L(n,c)})}catch{}});const z=Date.now()/1e3;w.sort((t,r)=>(r.exp>z)-(t.exp>z)||r.exp-t.exp);let M=w.length?w[0].t:\"\";const A=(t,r)=>{const n=new AbortController;return setTimeout(()=>n.abort(),15e3),fetch(\"https://api.onepeloton.com\"+t,{credentials:\"include\",headers:r?{Authorization:\"Bearer \"+r}:{},signal:n.signal})},V=t=>new Promise(r=>setTimeout(r,t));let P=\"your Peloton account\";const k=async(t,r)=>{let n=null;for(let s=0;;s++){n=await A(t,M);for(let c=1;n.status===401&&c<w.length;c++)M=w[c].t,n=await A(t,M);if(!(n.status>=500||n.status===429)||s>=2||r)break;await V(s?3e3:1e3)}if(n.status===401)throw new Error(\"Peloton says you are signed out. Sign in on this page and try again.\");if(!n.ok)throw new Error(\"Peloton answered \"+n.status+\" while reading \"+P+(n.status>=500?\". That's a problem on Peloton's side: try again in a few minutes, or sync with your workouts file.\":\".\"));return n.json()},C=t=>String(t).padStart(2,\"0\"),U=t=>{const r=new Date(t*1e3);return r.getUTCFullYear()+\"-\"+C(r.getUTCMonth()+1)+\"-\"+C(r.getUTCDate())+\" \"+C(r.getUTCHours())+\":\"+C(r.getUTCMinutes())+\" (+00:00)\"},W=t=>'\"'+String(t??\"\").replace(/\"/g,'\"\"')+'\"',J=t=>{let r=\"\";for(let n=0;n<t.length;n+=32768)r+=String.fromCharCode.apply(null,t.subarray(n,n+32768));return btoa(r).replace(/\\+/g,\"-\").replace(/\\//g,\"_\").replace(/=+$/,\"\")},j=async t=>window.CompressionStream?\"1.\"+J(new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream(\"deflate-raw\"))).arrayBuffer())):\"0.\"+J(new TextEncoder().encode(t)),E=5,Y=async(t,r,n)=>{const[s,c]=await Promise.all([k(\"/api/workout/\"+t.id+\"/performance_graph?every_n=\"+E),k(\"/api/workout/\"+t.id).catch(()=>({}))]),u=s.seconds_since_pedaling_start||[],y=u.length?Math.round(u[u.length-1]/E)+1:0,_=h=>{const f=(s.metrics||[]).find(d=>d.slug===h),l=f&&f.values||[];if(!l.length)return[];const O=new Array(y).fill(0);return u.forEach((d,b)=>{const T=Math.round(d/E);T>=0&&T<y&&l[b]!=null&&(O[T]=Math.round(l[b]))}),O},x=c.ftp_info&&c.ftp_info.ftp||n||0;return{w:t.id,c:r.id,t:r.title||\"\",m:Math.round((r.duration||0)/60),at:t.start_time,ftp:Math.round(x),s:E,p:_(\"output\"),h:_(\"heart_rate\"),r:_(\"cadence\")}};(async()=>{try{g(\"Reading your Peloton account\\u2026\");const t=await k(\"/api/me\"),r=\"rpzSyncedTo:\"+t.id;let n=0;try{n=Number(localStorage.getItem(r))||0}catch{}const s=/rpzfull/.test(location.hash)||!n,c=s?0:n-7*86400,u=(e,o)=>\"/api/user/\"+t.id+\"/workouts?joins=peloton.ride,peloton.ride.instructor&limit=\"+e+\"&sort_by=-created&page=\"+o;let y=0;const _=async(e,o)=>{const i=o>10?10:1;let p=[];for(let a=0;a<o;a+=i)try{p=p.concat((await k(u(i,(e+a)/i),!0)).data||[])}catch(m){if(!/answered 5/.test(m.message))throw m;if(i>1)p=p.concat(await _(e+a,i));else if(++y>20)throw m}return p},x=async e=>{try{return await k(u(100,e))}catch(o){if(!/answered 5/.test(o.message))throw o;return g(\"Peloton has trouble with some of your rides around number \"+(e*100+1)+\". Reading around them\\u2026\"),{data:await _(e*100,100)}}};P=\"your newest rides\";const h=await x(0),f=Math.min(h.page_count||1,200);let l=h.data||[];const O=e=>{const o=e.data||[];return!o.length||o[o.length-1].start_time<c};if(s)for(let e=1;e<f;e+=4){g(\"Reading all your rides\\u2026 \"+Math.min(e*100,h.total||0)+\" of \"+(h.total||\"?\")),P=\"your rides (pages \"+(e+1)+\" to \"+Math.min(e+4,f)+\" of \"+f+\")\";const o=[];for(let i=e;i<Math.min(e+4,f);i++)o.push(x(i));(await Promise.all(o)).forEach(i=>{l=l.concat(i.data||[])})}else{for(let e=1,o=h;e<f&&!O(o);e++)g(\"Reading your newest rides\\u2026 page \"+(e+1)),P=\"your newest rides (page \"+(e+1)+\")\",o=await x(e),l=l.concat(o.data||[]);l=l.filter(e=>e.start_time>=c)}const d=[[\"Workout Timestamp\",\"Instructor Name\",\"Length (minutes)\",\"Fitness Discipline\",\"Title\",\"Class Timestamp\"]];if(l.forEach(e=>{const o=e.ride||e.peloton&&e.peloton.ride||{};e.fitness_discipline!==\"cycling\"||!o.original_air_time||!o.duration||!e.start_time||d.push([U(e.start_time),o.instructor&&o.instructor.name||\"\",Math.round(o.duration/60),\"Cycling\",o.title||\"\",U(o.original_air_time)])}),d.length===1&&s)throw new Error(\"No cycling classes found in your Peloton workouts.\");const b=l.reduce((e,o)=>o.fitness_discipline===\"cycling\"?Math.max(e,o.start_time||0):e,0),T=d.map(e=>e.map(W).join(\",\")).join(JSON.parse('\"\\\\n\"')),Z=await j(T),N=\"rpzPowerSent:\"+t.id;let R=!1,D=!1,B=!1,I=[];try{const e=new AbortController;setTimeout(()=>e.abort(),5e3);const o=await(await fetch($+encodeURIComponent(t.username||\"\"),{signal:e.signal})).json();R=o.on===!0,B=o.fresh===!0,D=!0}catch{}try{(D&&!R||B)&&localStorage.removeItem(N),I=JSON.parse(localStorage.getItem(N)||\"[]\")}catch{}let v=\"\";if(R){const e=new Set,o=[];(h.data||[]).concat(l).forEach(a=>{const m=a.ride||a.peloton&&a.peloton.ride||{};e.has(a.id)||o.length>=5||(e.add(a.id),!(a.fitness_discipline!==\"cycling\"||a.status!==\"COMPLETE\"||!/^[0-9a-f]{32}$/.test(m.id||\"\")||!(a.total_work>0))&&o.push({w:a,id:m.id,ride:m}))});const i=o.filter(a=>I.indexOf(a.w.id)<0),p=[];for(let a=0;a<i.length;a++){g(\"Saving the power from your newest rides\\u2026 \"+(a+1)+\" of \"+i.length);try{p.push(await Y(i[a].w,i[a].ride,t.cycling_ftp||t.cycling_workout_ftp))}catch{}}v=p.length?await j(JSON.stringify(p)):\"-\";try{localStorage.setItem(N,JSON.stringify(p.map(a=>a.w).concat(I).slice(0,20)))}catch{}}g((s?\"Found \"+(d.length-1)+\" cycling classes.\":d.length-1+\" recent cycling classes.\")+(y?\" (Skipped \"+y+\" workout\"+(y===1?\"\":\"s\")+\" Peloton couldn't read.)\":\"\")+\" Opening RPZ Challenges\\u2026\");try{b>n&&localStorage.setItem(r,String(b))}catch{}location.href=F+\"#pz=\"+Z+\"&f=\"+(s?1:0)+\"&from=\"+c+\"&u=\"+encodeURIComponent(t.username||\"\")+(v?\"&pw=\"+v:\"\")+\"&v=4\"}catch(t){g((t.name===\"AbortError\"?\"Peloton didn't answer in time. Try again.\":t.message)+\" (Tap to close.)\")}})()})())";   // built by tools/build-bookmarklet.sh
   (function takeHandoff() {
     const h = new URLSearchParams(location.hash.slice(1));
     if (!h.has('pz')) return;
@@ -2881,7 +2881,7 @@
       for (let i = 0; i < out.length; i++) out[i] = v[Math.floor(i / st)]; return out.some(x => x > 0) ? out : []; };
     return Object.assign({}, d, { step: 1, watts: grow(d.watts), heartrate: grow(d.heartrate), cadences: grow(d.cadences) });
   }
-  const RIDES_SYNC_VERSION = 3;   // the current bookmark's &v= (tools/peloton-sync.js VERSION)
+  const RIDES_SYNC_VERSION = 4;   // the current bookmark's &v= (tools/peloton-sync.js VERSION)
   async function savePowerHandoff(pw) {
     if (!me.rider.powerSave) return;
     if (!pw || pw === '-') return;
@@ -2954,26 +2954,39 @@
   }
   let powerData = null, powerImg = null, powerClass = null;
   function findClass(id) { return ((progress && progress.classes) || []).find(c => c.id === id); }
-  // ----- Recent rides: graph any of my recent Strava rides, over Sourdough's target graph when the ride matches a
-  // class I've synced, otherwise over plain zone bands drawn here. One Strava request for the list (10 a page).
-  let recentRides = [], recentPage = 0;
+  // ----- Recent rides: graph any of my recent rides, over Sourdough's target graph when it knows the class, otherwise
+  // over plain zone bands drawn here. Saved Peloton rides (Saved power) come first-hand from Rides Sync and are listed
+  // without Strava; with Strava connected its rides are added (one request, 10 a page), except ones already saved.
+  let recentRides = [], recentPage = 0, recentSaved = [], recentStrava = [];
+  function savedRecent() {
+    return ((me.rider && me.rider.powerRides) || []).map(p => {
+      const k = findClass(p.c) || {};
+      return { src: 'peloton', w: p.w, classId: p.c, start: p.at, name: p.t || k.title || 'Peloton class',
+               lengthMin: p.m || k.len || 0, secs: (p.m || k.len || 0) * 60, power: true };
+    });
+  }
+  function mergeRecent() {   // newest first; a Strava ride within 15 minutes of a saved one is the same ride
+    const fresh = recentStrava.filter(r => !recentSaved.some(p => Math.abs(p.start - r.start) <= 900));
+    recentRides = recentSaved.concat(fresh).sort((a, b) => b.start - a.start);
+  }
   function closeRecent() { const b = $('recentBox'); if (b) b.remove(); }
   async function openRecent() {
     closeRecent();
     const box = document.createElement('div'); box.id = 'recentBox'; box.onclick = closeRecent;
     box.innerHTML = '<div class="sheet" onclick="event.stopPropagation()"><div class="row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap">' +
       '<h3 style="margin:0">Recent rides</h3><button type="button" class="pwrX" style="position:static" onclick="closeRecent()" aria-label="Close">✕</button></div>' +
-      '<div id="recentList"></div><div id="recentMore" class="muted" style="padding:10px 2px">Getting your rides from Strava...</div></div>';
+      '<div id="recentList"></div><div id="recentMore" class="muted" style="padding:10px 2px"></div></div>';
     document.body.appendChild(box);
-    recentRides = []; recentPage = 0;
-    moreRecent();
+    recentPage = 0; recentStrava = []; recentSaved = savedRecent(); mergeRecent();
+    const st = (me.rider && me.rider.strava) || {};
+    if (st.connected) { renderRecent(false); moreRecent(); } else renderRecent(false);
   }
   async function moreRecent() {
     const more = $('recentMore'); if (!more) return;
     more.textContent = 'Getting your rides from Strava...';
     try {
       const d = await api('recentRides', { page: recentPage + 1 });
-      recentPage++; recentRides = recentRides.concat(d.rides);
+      recentPage++; recentStrava = recentStrava.concat(d.rides); mergeRecent();
       renderRecent(d.rides.length === 10);
     } catch (e) { more.textContent = e.message || String(e); }
   }
@@ -2985,15 +2998,23 @@
       return day + ' ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); };
     list.innerHTML = recentRides.map((r, i) => {
       const what = (r.power ? '⚡' : '') + (r.hr ? '❤️' : '');
-      const tag = !r.power && !r.hr ? 'no power or heart rate' : r.classId ? '<span class="tgt">target graph</span>' : r.power ? 'zones only' : 'no power';
+      const tag = (!r.power && !r.hr ? 'no power or heart rate' : r.classId ? '<span class="tgt">target graph</span>' : r.power ? 'zones only' : 'no power') +
+                  (r.src === 'peloton' ? ' · from Peloton' : '');
       return '<button type="button" class="rr' + (r.power ? '' : ' faded') + '"' + (r.power || r.hr ? ' onclick="openActivity(' + i + ')"' : ' disabled') + '>' +
-        '<b>' + esc(r.name) + '</b><small>' + esc(when(r.start)) + ' · ' + mmss(r.secs) + (what ? ' · ' + what : '') + ' · ' + tag + '</small></button>';
-    }).join('') || '<p class="muted">No rides on Strava yet.</p>';
+        '<b>' + esc(r.name) + '</b><small>' + esc(when(r.start)) + (r.secs ? ' · ' + mmss(r.secs) : '') + (what ? ' · ' + what : '') + ' · ' + tag + '</small></button>';
+    }).join('') || '<p class="muted">No rides yet.</p>';
     const more = $('recentMore');
     more.innerHTML = hasMore ? '<button type="button" onclick="moreRecent()">Show older</button>' : '';
   }
-  function openActivity(i) {
+  async function openActivity(i) {
     const r = recentRides[i]; if (!r) return;
+    if (r.src === 'peloton' && !r.lengthMin) {   // saved before rides carried their length: work it out from the trace
+      try {
+        const d = powerCache.get('p' + r.w) || perSecond(await api('powerTrace', { workoutId: r.w }));
+        powerCache.set('p' + r.w, d);
+        r.lengthMin = Math.max(1, Math.round((d.watts || []).length / 60)); r.secs = r.lengthMin * 60;
+      } catch (e) { /* the sheet below shows the error */ }
+    }
     const st = (me.rider && me.rider.strava) || {};
     const len = r.lengthMin || Math.max(1, Math.ceil(r.secs / 60));
     const c = { id: r.classId || '', title: r.classTitle || r.name, len: len, act: r };
@@ -3020,6 +3041,7 @@
   async function loadActivity(c) {
     const r = c.act;
     powerFailed = ''; traceMissing = {};
+    if (r.src === 'peloton') return loadSavedActivity(c);
     powerStatus('Getting your ride from Strava...');
     try {
       const key = 'a' + r.id + '|' + c.len;
@@ -3036,6 +3058,29 @@
     } catch (e) {
       if (powerClass !== c) return;
       powerFailed = 'Couldn\'t get this ride from Strava: ' + (e.message || String(e));
+      traceMissing = { power: true, hr: true, cad: true };
+    }
+    syncChips(); drawPower();
+  }
+  async function loadSavedActivity(c) {   // a ride saved from Peloton (Saved power): no Strava call
+    const r = c.act;
+    powerStatus('Getting your saved ride...');
+    try {
+      const key = 'p' + r.w;
+      const data = powerCache.get(key) || perSecond(await api('powerTrace', { workoutId: r.w }));
+      powerCache.set(key, data);
+      if (powerClass !== c) return;
+      if (!c.len) c.len = Math.max(1, Math.round((data.watts || []).length / 60));   // rides saved before titles came along
+      const avg = a => { const v = a.filter(x => x > 0); return v.length ? Math.round(v.reduce((p, q) => p + q, 0) / v.length) : 0; };
+      powerData = Object.assign({}, data, { name: r.name, cadence: avg(data.cadences || []), hr: avg(data.heartrate || []) });
+      traceMissing = { power: !(data.watts && data.watts.length), hr: !(data.heartrate && data.heartrate.length), cad: !(data.cadences && data.cadences.length) };
+      if (traceMissing.power) showMine = false;
+      if (data.ftp) $('powerFtp').value = data.ftp;
+      $('powerStrava').innerHTML = '<span class="muted" style="font-size:13px">⚡ From Peloton (saved power' + (data.ftp ? ', FTP ' + Number(data.ftp) + ' that day' : '') + ')</span>' +
+        '<a class="viewStrava" style="color:#1d1d1f" href="https://members.onepeloton.com/profile/workouts/' + esc(r.w) + '" target="_blank" rel="noopener">View on Peloton</a>';
+    } catch (e) {
+      if (powerClass !== c) return;
+      powerFailed = 'Couldn\'t get your saved ride: ' + (e.message || String(e));
       traceMissing = { power: true, hr: true, cad: true };
     }
     syncChips(); drawPower();

@@ -25,6 +25,7 @@
 
 <details id="h-new" data-k="new, changes, updates, release notes, latest, changelog"><summary>What's new</summary><div class="hb">
 <details class="wn" name="whatsnew" open><summary>Fri, Dec 4</summary><ul>
+  <li><b>Recent rides</b> now lists your saved Peloton rides (Saved power), any class, not just program and challenge classes, and graphs them without Strava. Update your Rides Sync bookmark so saved rides carry their class name.</li>
   <li><b>Rides Sync</b> now tries again on its own when Peloton's servers have a hiccup ("Peloton answered 500"), reads around an old workout Peloton can't return instead of stopping (a long history stopped at about 2,100 rides), and says what it was reading if it still can't. Update your bookmark from Sync options to get it.</li>
   <li>iPhone: when the app asks for a full sync, <b>Copy the link</b> gets you to Peloton in Safari if the button opens the Peloton app instead.</li>
   <li><b>Is Rides Sync safe?</b> Help › Rides Sync now explains what the bookmark does and doesn't do. In short: get it only from Sync options, never from a copy someone pastes in a chat.</li>
@@ -270,11 +271,12 @@
   </ul>
 </div></details>
 
-<details id="h-recent" data-k="recent, latest, last ride, any ride, my rides, strava rides, graph my ride, non pz, outdoor, post, share"><summary>Recent rides</summary><div class="hb">
-  <p>With Strava connected, tap <b>📈 Recent rides</b> at the top of Progress to graph any of your recent rides, Power Zone or not, and post it.</p>
+<details id="h-recent" data-k="recent, latest, last ride, any ride, my rides, strava rides, saved power, peloton rides, from peloton, without strava, graph my ride, non pz, outdoor, post, share"><summary>Recent rides</summary><div class="hb">
+  <p>Tap <b>📈 Recent rides</b> at the top of Progress to graph any of your recent rides, Power Zone or not, and post it. It shows when you have <b>Saved power</b> on or Strava connected.</p>
   <ul>
-    <li>The list shows your last 10 Strava rides, newest first. <b>Show older</b> loads more. A ride you just finished can take a minute or two to reach Strava.</li>
-    <li><span style="color:#0f766e">target graph</span>: the ride matches a class you've synced, so your power is drawn over the class's target graph.</li>
+    <li><b>Saved power</b> (Settings ⚙): your last 5 classes saved by Rides Sync are listed, marked <b>from Peloton</b>, any class, with your FTP from that day. No Strava needed.</li>
+    <li><b>Strava:</b> your last 10 Strava rides are added, newest first; <b>Show older</b> loads more. A ride you just finished can take a minute or two to reach Strava. A ride that's both saved and on Strava shows once, from Peloton.</li>
+    <li><span style="color:#0f766e">target graph</span>: the app knows the class, so your power is drawn over the class's target graph.</li>
     <li><b>zones only</b>: no target graph for this ride (not synced yet, not a Power Zone class, or an outdoor ride), so your power is drawn over plain zone bands, with your time in each zone.</li>
     <li>Faded rides have no power: you can still open them for heart rate and cadence.</li>
     <li>Everything else works as on any ride graph: ❤️ HR, 🌀 RPM, 〰️ Smooth, ↕ Tall, 🔒 Private, Copy and Share.</li>
