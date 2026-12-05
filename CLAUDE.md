@@ -1,5 +1,9 @@
 # Working on this repo
 
+Read **rpz-worker/CLAUDE.md** first: it is the project guide (stack, schema, API, conventions, gotchas,
+session rules). FEATURES.md, MERGE.md and PROMPTS.md live there too. This file only adds the front-end rules.
+Browser tests: `tests/` (see tests/README.md); run the ones that cover your change.
+
 ## Keep Help and Privacy in step with the app
 
 Any change a rider can see or use (a new control, a renamed button, a moved setting, a new list or screen)
