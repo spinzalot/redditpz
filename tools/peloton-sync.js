@@ -24,7 +24,8 @@
 (() => {
   const APP = 'https://spinzalot.github.io/redditpz/';
   const POWER_ON = 'https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on?u=';
-  const VERSION = 4;   // sent as &v= so the app can tell an older bookmark (none: before Dec 4; 4: saved rides carry the class title)
+  const VERSION = 5;   // sent as &v= so the app can tell an older bookmark (none: before Dec 4; 4: saved rides carry the class title;
+                       // 5: &mhr=, the max heart rate Peloton uses for your zones)
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;z-index:2147483647;top:12px;left:12px;right:12px;margin:0 auto;max-width:440px;padding:14px 16px;' +
     'background:#fff;color:#111;font:15px/1.45 -apple-system,system-ui,sans-serif;border:2px solid #0d9488;border-radius:12px;' +
@@ -207,8 +208,11 @@
       say((full ? 'Found ' + (rows.length - 1) + ' cycling classes.' : (rows.length - 1) + ' recent cycling classes.') +
         (skipped ? ' (Skipped ' + skipped + ' workout' + (skipped === 1 ? '' : 's') + ' Peloton couldn\'t read.)' : '') + ' Opening RPZ Challenges…');
       try { if (newest > saved) localStorage.setItem(KEY, String(newest)); } catch (e) {}
+      // The max heart rate Peloton uses for your heart-rate zones: yours if you set one, else its estimate from your
+      // birthday. The app shades the zones on your graphs with it (kept on that device only).
+      const mhr = Math.round(Number(me.customized_max_heart_rate) || Number(me.default_max_heart_rate) || 0);
       location.href = APP + '#pz=' + data + '&f=' + (full ? 1 : 0) + '&from=' + cutoff + '&u=' + encodeURIComponent(me.username || '') +
-        (pw ? '&pw=' + pw : '') + '&v=' + VERSION;
+        (pw ? '&pw=' + pw : '') + (mhr >= 120 && mhr <= 230 ? '&mhr=' + mhr : '') + '&v=' + VERSION;
     } catch (e) {
       say((e.name === 'AbortError' ? 'Peloton didn\'t answer in time. Try again.' : e.message) + ' (Tap to close.)');
     }
