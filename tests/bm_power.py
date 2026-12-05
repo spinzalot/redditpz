@@ -1,11 +1,10 @@
-import os as _os
-HERE = _os.path.dirname(_os.path.abspath(__file__)); ROOT = _os.path.dirname(HERE)
 # Runs the real Rides Sync bookmarklet (from index.html) on a fake members.onepeloton.com with a fake Peloton API.
-import json, re, base64, zlib, sys
+import json, re
 from urllib.parse import urlparse, parse_qs
-from playwright.sync_api import sync_playwright
+import os
+from harness import ROOT, launch, unpack, sync_playwright
 
-src = open(_os.path.join(ROOT, 'index.html')).read()
+src = open(os.path.join(ROOT, 'index.html')).read()
 bm = json.loads(re.search(r'^  const PELOTON_BOOKMARKLET = (".*");   // built by', src, re.M).group(1))
 code = bm[len('javascript:void('):-1]
 assert '%' not in code and '\n' not in code
@@ -66,12 +65,10 @@ def pw_of(url):
     if 'pw' not in q: return None
     v = q['pw'][0]
     if v == '-': return '-'
-    kind, data = v.split('.', 1)
-    raw = base64.urlsafe_b64decode(data + '=' * (-len(data) % 4))
-    return json.loads(zlib.decompress(raw, -15) if kind == '1' else raw)
+    return json.loads(unpack(v))
 
 with sync_playwright() as p:
-    b = p.chromium.launch(channel='chrome'); ctx = b.new_context()
+    b = launch(p); ctx = b.new_context()
     ctx.route('https://members.onepeloton.com/**', lambda r, q: r.fulfill(status=200, content_type='text/html', body='<html><body>Peloton</body></html>'))
     ctx.route('https://api.onepeloton.com/**', peloton)
     def power_on(r, q):
@@ -170,9 +167,7 @@ with sync_playwright() as p:
     try: pg.evaluate(code)
     except Exception: pass
     pg.wait_for_url('https://spinzalot.github.io/**', timeout=60000)
-    q = parse_qs(urlparse(pg.url).fragment); kind, data = q['pz'][0].split('.', 1)
-    raw = base64.urlsafe_b64decode(data + '=' * (-len(data) % 4))
-    csv = (zlib.decompress(raw, -15) if kind == '1' else raw).decode()
+    csv = unpack(parse_qs(urlparse(pg.url).fragment)['pz'][0])
     rows = csv.count('\n')   # data rows (header + rows joined by newlines)
     assert rows == 2499, rows
     extra = sum('limit=10&' in c or 'limit=1&' in c for c in calls)
