@@ -358,6 +358,13 @@
     .list .item:first-child { border-top:none; }
     .list .title { font-weight:600; }
     .list .done { color:var(--done); }
+    /* Hand check in a library Challenge's list: empty circle = mark done, gray ✓ = marked by you (tap to remove). */
+    .list .mk { position:relative; display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px;
+                margin:0 7px 0 0; padding:0; border:1.5px solid #c7c7cc; border-radius:50%; background:#fff; color:#8e8e93;
+                font-size:13px; font-weight:700; line-height:1; vertical-align:-4px; cursor:pointer; }
+    .list .mk::after { content:''; position:absolute; inset:-10px; }   /* a bigger target for fingers */
+    .list .title.mkt { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }   /* long-press marks it */
+    .list .mk.on { background:#f0f0f3; border-color:#d1d1d6; }
     .list img { display:block; width:100%; height:auto; aspect-ratio:1120 / 540; margin-top:6px; background:#fff; cursor:zoom-in; }
     /* Scrolling to a panel stops below the sticky title bar. */
     #pList, #bList { scroll-margin-top:calc(var(--hdrH, 64px) + 8px); }
@@ -1773,26 +1780,46 @@
   }
 
   // Gray check: count a class as done without a matching ride. A ride-matched (green) class can't be changed.
+  // Programs: long-press a day on the grid. Library Challenges: tap the circle before a class in the list, or long-press its title.
   async function toggleManual(week, slot) {
     const cs = progress.classes.filter(c => c.week === week && c.slot === slot);
     if (!cs.length) return;
     if (cs.every(c => c.done && !c.manual)) return toast('Already counted from your rides.');
     const c = cs.find(x => x.manual) || cs.find(x => !x.done);
-    const mark = !c.manual;
-    const redraw = () => { applyProgressFilters(); renderProgramGrid(); };
-    delete cache.buddies[progressRaw.challenge.id];
+    setManual(c, () => { applyProgressFilters(); renderProgramGrid(); });
+  }
+  function toggleManualClass(id) {
+    const c = progressRaw && progressRaw.classes.find(x => x.id === id);
+    if (!c) return;
+    if (c.done && !c.manual) return toast('Already counted from your rides.');
+    const chId = progressRaw.challenge.id;
+    setManual(c, () => { if (progressRaw.challenge.id === chId) { applyProgressFilters(); renderProgress(); repick(true); } });
+  }
+  async function setManual(c, redraw) {
+    const chId = progressRaw.challenge.id, mark = !c.manual;
+    delete cache.buddies[chId];
     const before = mark ? JSON.parse(JSON.stringify(progressRaw)) : null;
     c.manual = mark; c.done = mark;   // show it right away
     redraw();
-    if (before) celebrate(before, progressRaw);   // a hand check finishing a week or the program celebrates too
+    if (before) celebrate(before, progressRaw);   // a hand check finishing a week, row, column or the whole thing celebrates too
     toast(mark ? 'Marked done ✓' : 'Mark removed');
     try {
-      const r = await api('toggleManual', { challengeId: progress.challenge.id, classId: c.id });
+      const r = await api('toggleManual', { challengeId: chId, classId: c.id });
       if (r.manual !== mark) { c.manual = r.manual; c.done = r.manual; redraw(); }
     } catch (e) {
       c.manual = !mark; c.done = !mark; redraw();
       showError(e);
     }
+  }
+  // The mark before a class's title. In a library Challenge's list it's a button: an empty circle marks the class
+  // done by hand, a gray ✓ takes the mark off. Green (ride-matched) checks stay plain.
+  function checkMark(c, canMark) {
+    if (c.done && !c.manual) return '<span class="done">✓ </span>';
+    const other = !c.done && c.otherAt ? '<span style="color:#43a047">↺ </span>' : '';
+    if (!canMark) return c.done ? '<span class="muted">✓ </span>' : other;
+    const tip = c.done ? 'Marked done by you: tap to remove' : 'Mark done by hand';
+    return '<button type="button" class="mk' + (c.done ? ' on' : '') + '" aria-pressed="' + c.done + '" title="' + tip + '" aria-label="' + tip +
+           '" onclick="toggleManualClass(\'' + c.id + '\')">' + (c.done ? '✓' : '') + '</button>' + other;
   }
 
   function pickSlot(week, slot, keepScroll) {
@@ -1950,10 +1977,10 @@
     if (!cs.length) h += '<p class="muted">All done here! 🎉</p>';
     h += '<div class="list">';
     const day = t => new Date(t * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    const canMark = !isProgramGrid();
     cs.slice(0, listLimit).forEach(c => {
       const aired = day(c.air);
-      h += '<div class="item"><div class="title">' + (c.done ? (c.manual ? '<span class="muted">✓ </span>' : '<span class="done">✓ </span>') :
-                                                         (c.otherAt ? '<span style="color:#43a047">↺ </span>' : '')) + esc(c.title) + '</div>' + zoneStrip([c]) +
+      h += '<div class="item"><div class="title' + (canMark ? ' mkt' : '') + '" data-id="' + c.id + '">' + checkMark(c, canMark) + esc(c.title) + '</div>' + zoneStrip([c]) +
            '<div class="muted">' + (where ? where(c) + ' · ' + (c.instructor ? esc(c.instructor) + ' · ' : '') : '') +
              (c.program ? 'Peloton program ride · released ' : 'Aired ') + aired + (c.retired ? ' · retired' : '') +
              (c.done && c.rodeAt ? ' · ' + (repText(c) ? repText(c) + ' · last ' : 'Ridden ') + day(c.rodeAt) :
@@ -1968,6 +1995,7 @@
     if (cs.length > listLimit) h += '<button type="button" class="moreBtn" onclick="moreList()">Show more (' + (cs.length - listLimit) + ' more)</button>';
     h += '<p class="muted">Ride profiles from <a href="https://sourdoughrides.com" target="_blank" rel="noopener">sourdoughrides.com</a></p>';
     $('pList').innerHTML = h; $('pList').classList.remove('hidden');
+    if (canMark) $('pList').querySelectorAll('.item .title.mkt').forEach(t => onLongPress(t, () => toggleManualClass(t.dataset.id)));
     if (!keepScroll) showListPanel();
   }
 

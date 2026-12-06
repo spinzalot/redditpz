@@ -12,6 +12,7 @@ real rider data). Screenshots go to `tests/shots/` (ignored by git).
     python3 tests/ride_countdown.py   # Saturday ride: countdown, lavender Start, confetti, #ride-chatter
     python3 tests/ride_demo.py        # ?ridedemo=80 rehearsal
     python3 tests/feedback_app.py     # Settings › Feedback and Admin › Feedback (scroll, delete)
+    python3 tests/manual_library.py   # hand checks on a library Challenge's class list (circle, long-press, celebrations)
 
 Each ends with "OK" lines or an assertion error. Add a script (or a section) for every rider-facing change.
 
