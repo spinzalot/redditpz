@@ -24,7 +24,12 @@
 <div id="helpContent">
 
 <details id="h-new" data-k="new, changes, updates, release notes, latest, changelog"><summary>What's new</summary><div class="hb">
-<details class="wn" name="whatsnew" open><summary>Sun, Dec 6</summary><ul>
+<details class="wn" name="whatsnew" open><summary>Mon, Dec 7</summary><ul>
+  <li>iPhone and iPad: Rides Sync now comes as a one-tap <b>shortcut</b>, no copying or pasting a bookmark. Add it from the Sync panel, then on Peloton's website tap ☰ (or •••) › Share › Rides Sync.</li>
+  <li>Saved power now matches Peloton: your graphs' Power, Output, NP, TSS and time in zone read a few percent high before. Update Rides Sync (the shortcut, or copy or drag the bookmark again), then sync: it fixes your newest 5 saved rides on its own.</li>
+  <li>Graphs from saved Peloton rides now show your average RPM.</li>
+</ul></details>
+<details class="wn" name="whatsnew"><summary>Sun, Dec 6</summary><ul>
   <li>Challenges: mark a class done by hand, like a program day. In a challenge's class list, tap the circle before a class (or long-press its title) for a gray ✓; tap the ✓ again to undo. Handy for a ride the sync can't see. It counts toward your score, rows, columns and buddies, and celebrates like a ride.</li>
 </ul></details>
 <details class="wn" name="whatsnew"><summary>Sat, Dec 5</summary><ul>
@@ -198,14 +203,21 @@
     <li><b>Send full history</b> (in the sync options) re-sends every ride. You'll rarely need it; try it if old rides seem to be missing.</li>
   </ul>
 </div></details>
-<details id="h-pelotonsync" data-k="safe, safety, security, secure, trust, malicious, hack, virus, token, password, sign-in, is it safe, bookmarklet, bookmark, no download, no file, without file, skip download, one tap, automatic, slow, full history, whole history, full sync, full read, hidden challenge, new challenge, old rides, credit, peloton website, members.onepeloton.com, javascript, iphone, android, computer, safari, chrome, rides sync, rpz sync, drag, bookmarks bar, chrome sync, google account, same bookmarks"><summary>Rides Sync: sync from Peloton (no download)</summary><div class="hb">
-  <p><b>Rides Sync</b> is a bookmark that does the download for you. Tap it on Peloton's website and it reads your rides, opens this app and syncs them: no file to download or pick.</p>
+<details id="h-pelotonsync" data-k="safe, safety, security, secure, trust, malicious, hack, virus, token, password, sign-in, is it safe, bookmarklet, bookmark, no download, no file, without file, skip download, one tap, automatic, slow, full history, whole history, full sync, full read, hidden challenge, new challenge, old rides, credit, peloton website, members.onepeloton.com, javascript, iphone, android, computer, safari, chrome, rides sync, rpz sync, drag, bookmarks bar, chrome sync, google account, same bookmarks, shortcut, shortcuts app, apple shortcut, share sheet, share, three dots, •••, ☰, menu, three lines, allow running scripts, ipad, icloud, favorites"><summary>Rides Sync: sync from Peloton (no download)</summary><div class="hb">
+  <p><b>Rides Sync</b> is a bookmark that does the download for you. Tap it on Peloton's website and it reads your rides, opens this app and syncs them: no file to download or pick. On an iPhone or iPad it also comes as a <b>shortcut</b>, which is easier to set up (below).</p>
+  <p><b>iPhone or iPad (Safari): the Rides Sync shortcut.</b> It runs the same code as the bookmark.</p>
+  <ul>
+    <li><b>Once:</b> open Settings › Apps › Shortcuts › Advanced and turn on <b>Allow Running Scripts</b>. Then tap <a href="https://www.icloud.com/shortcuts/f3467bc52443478ab53b21f7deb5d3b0" target="_blank" rel="noopener">Add the Rides Sync shortcut</a> (also in the Sync panel) and tap <b>Add Shortcut</b>.</li>
+    <li><b>Each time:</b> in Safari, open <b>members.onepeloton.com</b>, signed in. Tap <b>☰</b> beside the address bar (<b>•••</b> in some Safari layouts) › <b>Share</b>, scroll down and tap <b>Rides Sync</b>. The first time, tap <b>Allow</b> so it can run on onepeloton.com. The shortcut closes, the box shows its progress on the page, then this app opens and syncs.</li>
+    <li><b>Tip: put Rides Sync at the top of Share</b> (once): open Share in Safari, scroll to the bottom and tap <b>Edit Actions…</b>. Scroll down to Rides Sync and tap the green <b>+</b> beside it. Scroll back up to <b>Favorites</b>, drag Rides Sync to the top by its <b>☰</b> handle, and tap the blue <b>✓</b> at the top right. From then on it's the first action under the app icons, no scrolling.</li>
+    <li>Problems show in the box on Peloton's page. Nothing happens? Check Allow Running Scripts is on.</li>
+  </ul>
   <p><b>🔒 Is it safe?</b> Rides Sync is a small program saved as a bookmark. Like any bookmarklet, it runs on the page where you tap it, with that page's access, so only add bookmarklets from sources you trust. <b>Get Rides Sync only from this app's Sync options, never from a copy someone pastes in a chat.</b> It uses your Peloton sign-in only to read your own workouts from Peloton, and your sign-in never leaves Peloton's page. It sends your rides (and the max heart rate Peloton uses for your zones) to this app in the link, and asks this app's server one thing: whether Saved power is on. It runs only when you tap it, and never changes by itself: your copy stays as you added it until you replace it. Its code is public on <a href="https://github.com/spinzalot/redditpz/blob/main/tools/peloton-sync.js" target="_blank" rel="noopener">GitHub</a>. You can delete the bookmark any time.</p>
   <p><b>Easiest, if you use Chrome on your computer and phone:</b> drag the <b>⤓ Rides Sync</b> button in Sync options to Chrome's bookmarks bar on your computer. With Chrome signed in to the same Google account on both (bookmark sync on), it appears on your phone a minute later, with nothing to paste. To use it on the phone, see <b>Android</b> under "Use it" below; it works the same in Chrome on an iPhone.</p>
   <p><b>Or set it up on each device</b>, from Sync options:</p>
   <ul>
     <li><b>Computer:</b> drag the <b>⤓ Rides Sync</b> button to your bookmarks bar. Don't see the bar? Press Ctrl+Shift+B (⌘+Shift+B on a Mac).</li>
-    <li><b>iPhone (Safari):</b> tap <b>Copy the bookmark</b>. Bookmark any page (Share › <b>Add Bookmark</b>), name it <b>Rides Sync</b>, and save. Then open Bookmarks › <b>Edit</b> › tap <b>Rides Sync</b>, clear its address and paste.</li>
+    <li><b>iPhone (Safari), if you'd rather not use the shortcut:</b> tap <b>Copy the bookmark</b>. Bookmark any page (Share › <b>Add Bookmark</b>), name it <b>Rides Sync</b>, and save. Then open Bookmarks › <b>Edit</b> › tap <b>Rides Sync</b>, clear its address and paste.</li>
     <li><b>Android (Chrome):</b> tap <b>Copy the bookmark</b>. Bookmark any page (menu ⋮ › ☆), then menu ⋮ › <b>Bookmarks</b>, find it, ⋮ › <b>Edit</b>. Name it <b>Rides Sync</b>, clear its URL and paste.</li>
   </ul>
   <p><b>Use it:</b> open <b>members.onepeloton.com</b> in that browser, signed in to Peloton. Then:</p>
@@ -217,7 +229,7 @@
   <p>A box says it's reading your rides, then this app opens and syncs. Your newest rides show as usual.</p>
   <p><b>Fast after the first time:</b> the first tap in a browser reads your whole history. After that it reads only rides since your last sync. When a challenge you show adds a class that aired before your recent rides, so older rides may count, the app asks for one full read (a newly aired class needs just an ordinary sync). Challenges you hide never ask: if you show one later, the app asks then. One full read covers every challenge: tap <b>Open Peloton for a full sync</b>, then the bookmark again. On an iPhone, if that button opens the Peloton app instead, tap <b>Copy the link</b> beside it, paste it into Safari's address bar, then tap the bookmark.</p>
   <p><b>"Peloton answered 500":</b> Peloton's servers had a problem. Rides Sync now tries again on its own, and if one old workout is the trouble it reads around it and skips just that one. If the message still shows, try again in a few minutes, or sync with your workouts file (↻).</p>
-  <p><b>Saved power:</b> with it on (Settings ⚙ › Graphs › From Peloton), Rides Sync also saves the power, cadence and heart rate of your newest 5 classes, for Graph ⚡. It adds a few seconds the first time and only reads rides it hasn't saved yet after that. Bookmarks set up before Dec 4 don't read power: copy or drag the bookmark again from Sync options.</p>
+  <p><b>Saved power:</b> with it on (Settings ⚙ › Graphs › From Peloton), Rides Sync also saves the power, cadence and heart rate of your newest 5 classes, for Graph ⚡. It adds a few seconds the first time and only reads rides it hasn't saved yet after that. Set up before Dec 7? Update it (add the shortcut, or copy or drag the bookmark again from Sync options): older copies saved power a few percent high, and the first sync after updating fixes your newest 5.</p>
   <p>Already saved it as "RPZ sync"? It still works; the name is just a label.</p>
   <ul>
     <li>Use Peloton's website in a browser, not the Peloton app.</li>

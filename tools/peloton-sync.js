@@ -21,11 +21,17 @@
 // it forgets what it sent and sends your newest 5 again.
 //
 // No percent signs anywhere in this file: Safari decodes them in a javascript: bookmark.
+//
+// The same code also runs as the "Rides Sync" Apple Shortcut (tools/build-shortcut.sh), the shortcut's only action
+// being "Run JavaScript on Webpage". There iOS defines completion() and stops a script that hasn't called it within a
+// few seconds, far less than a sync takes. So the code calls completion() at once, which lets the shortcut finish,
+// and carries on in the page exactly as the bookmarklet does: progress and problems in the box, then it opens the app.
 (() => {
+  const SC = typeof completion === 'function';
   const APP = 'https://spinzalot.github.io/redditpz/';
   const POWER_ON = 'https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on?u=';
-  const VERSION = 5;   // sent as &v= so the app can tell an older bookmark (none: before Dec 4; 4: saved rides carry the class title;
-                       // 5: &mhr=, the max heart rate Peloton uses for your zones)
+  const VERSION = 6;   // sent as &v= so the app can tell an older bookmark (none: before Dec 4; 4: saved rides carry the class title;
+                       // 5: &mhr=, the max heart rate Peloton uses for your zones; 6: saved power is true 5 s averages)
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;z-index:2147483647;top:12px;left:12px;right:12px;margin:0 auto;max-width:440px;padding:14px 16px;' +
     'background:#fff;color:#111;font:15px/1.45 -apple-system,system-ui,sans-serif;border:2px solid #0d9488;border-radius:12px;' +
@@ -33,8 +39,12 @@
   box.onclick = () => box.remove();
   document.body.appendChild(box);
   const say = t => { box.textContent = 'RPZ: ' + t; };
+  // The end of a run: a problem to show, or the app's link to open.
+  const fail = t => say(t + ' (Tap to close.)');
+  const open = url => { location.href = url; };
+  if (SC) completion();
   if (!/(^|\.)onepeloton\.com$/.test(location.hostname)) {
-    say('Open members.onepeloton.com, sign in, then tap this bookmark there. (Tap to close.)');
+    fail('Open members.onepeloton.com, sign in, then run this ' + (SC ? 'shortcut' : 'bookmark') + ' there.');
     return;
   }
   // Peloton signs its API calls with a token kept in this page's storage; use it only for calls to Peloton.
@@ -82,22 +92,32 @@
   const cell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
   const b64url = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
     return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
-  const pack = async text => {   // "1." + deflated, or "0." + plain where the browser can't compress
-    if (!window.CompressionStream) return '0.' + b64url(new TextEncoder().encode(text));
-    return '1.' + b64url(new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()));
+  // "1." + deflated, or "0." + plain where the browser can't compress. The bytes are written straight into the
+  // compressor rather than piped from a Blob: in the Apple Shortcut, the Blob's chunks come from the page's own copy of
+  // JavaScript and the compressor rejects them ("Invalid type should be ArrayBuffer").
+  const pack = async text => {
+    const bytes = new TextEncoder().encode(text);
+    if (window.CompressionStream) try {
+      const cs = new CompressionStream('deflate-raw'), w = cs.writable.getWriter();
+      w.write(bytes); w.close();
+      return '1.' + b64url(new Uint8Array(await new Response(cs.readable).arrayBuffer()));
+    } catch (e) {}
+    return '0.' + b64url(bytes);
   };
   const STEP = 5;
   // One class's power, cadence and heart rate, one reading per STEP seconds of pedaling time, and the FTP used.
+  // Each reading is the average of that STEP's one-second readings. (Peloton's own every_n=5 graph is not an average:
+  // on one 45-minute ride it read 258 W against Peloton's 246 W, 696 kJ against 663 kJ, Dec 7. Version 6 fixes this.)
   const powerOf = async (w, ride, meFtp) => {
-    const [g, d] = await Promise.all([api('/api/workout/' + w.id + '/performance_graph?every_n=' + STEP),
+    const [g, d] = await Promise.all([api('/api/workout/' + w.id + '/performance_graph?every_n=1'),
       api('/api/workout/' + w.id).catch(() => ({}))]);
-    const secs = g.seconds_since_pedaling_start || [], n = secs.length ? Math.round(secs[secs.length - 1] / STEP) + 1 : 0;
-    const series = slug => {
+    const secs = g.seconds_since_pedaling_start || [], n = secs.length ? Math.floor((secs[secs.length - 1] - 1) / STEP) + 1 : 0;
+    const series = slug => {   // second t (1, 2, 3…) goes in reading floor((t - 1) / STEP)
       const m = (g.metrics || []).find(x => x.slug === slug), v = (m && m.values) || [];
       if (!v.length) return [];
-      const out = new Array(n).fill(0);
-      secs.forEach((t, i) => { const k = Math.round(t / STEP); if (k >= 0 && k < n && v[i] != null) out[k] = Math.round(v[i]); });
-      return out;
+      const sum = new Array(n).fill(0), cnt = new Array(n).fill(0);
+      secs.forEach((t, i) => { const k = Math.floor((t - 1) / STEP); if (k >= 0 && k < n && v[i] != null) { sum[k] += v[i]; cnt[k]++; } });
+      return sum.map((x, k) => cnt[k] ? Math.round(x / cnt[k]) : 0);
     };
     const ftp = (d.ftp_info && d.ftp_info.ftp) || meFtp || 0;
     return { w: w.id, c: ride.id, t: ride.title || '', m: Math.round((ride.duration || 0) / 60), at: w.start_time, ftp: Math.round(ftp), s: STEP,
@@ -174,7 +194,7 @@
       const data = await pack(csv);   // compressed: about a sixth the size
 
       // Saved power, when the rider has turned it on (see the top of this file).
-      const SENT = 'rpzPowerSent:' + me.id;
+      const SENT = 'rpzPowerSent6:' + me.id;   // new name in version 6: resends your newest 5 once, replacing their old readings
       let powerOn = false, known = false, fresh = false, sent = [];
       try {
         const c = new AbortController(); setTimeout(() => c.abort(), 5000);
@@ -211,10 +231,10 @@
       // The max heart rate Peloton uses for your heart-rate zones: yours if you set one, else its estimate from your
       // birthday. The app shades the zones on your graphs with it (kept on that device only).
       const mhr = Math.round(Number(me.customized_max_heart_rate) || Number(me.default_max_heart_rate) || 0);
-      location.href = APP + '#pz=' + data + '&f=' + (full ? 1 : 0) + '&from=' + cutoff + '&u=' + encodeURIComponent(me.username || '') +
-        (pw ? '&pw=' + pw : '') + (mhr >= 120 && mhr <= 230 ? '&mhr=' + mhr : '') + '&v=' + VERSION;
+      open(APP + '#pz=' + data + '&f=' + (full ? 1 : 0) + '&from=' + cutoff + '&u=' + encodeURIComponent(me.username || '') +
+        (pw ? '&pw=' + pw : '') + (mhr >= 120 && mhr <= 230 ? '&mhr=' + mhr : '') + '&v=' + VERSION);
     } catch (e) {
-      say((e.name === 'AbortError' ? 'Peloton didn\'t answer in time. Try again.' : e.message) + ' (Tap to close.)');
+      fail(e.name === 'AbortError' ? 'Peloton didn\'t answer in time. Try again.' : e.message);
     }
   })();
 })();

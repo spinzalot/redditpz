@@ -40,11 +40,12 @@ def peloton(route, req):
         if any(w.get('bad') for w in sl): return route.fulfill(status=500, headers=hdr, body='{}')
         body = {'page_count': -(-len(W) // lim), 'total': len(W), 'data': sl}
     elif p.endswith('/performance_graph'):
-        assert 'every_n=5' in req.url
-        k = 361  # 30 minutes at 5 s
-        body = {'seconds_since_pedaling_start': [i * 5 for i in range(k)],
-                'metrics': [{'slug': 'output', 'values': [100 + (i % 50) for i in range(k)]},
-                            {'slug': 'cadence', 'values': [85] * k}]}   # no heart rate strap
+        assert 'every_n=1' in req.url   # one-second readings; Rides Sync averages each 5 s itself (version 6)
+        secs = list(range(1, 361 * 5 + 1))   # 30 minutes, seconds 1..1805
+        # each 5 s block averages to 100, 101, 102…, but no single second in it equals that (-2..+2 around it)
+        body = {'seconds_since_pedaling_start': secs,
+                'metrics': [{'slug': 'output', 'values': [100 + ((t - 1) // 5) % 50 + ((t - 1) % 5) - 2 for t in secs]},
+                            {'slug': 'cadence', 'values': [85] * len(secs)}]}   # no heart rate strap
     elif re.match(r'/api/workout/[0-9a-f]{32}$', p): body = {'ftp_info': {'ftp': 250 + int(p[-1], 16)}}
     else: body = {}
     route.fulfill(status=200, headers=hdr, body=json.dumps(body))
@@ -58,7 +59,7 @@ def run(pg, hash_):
 
 def sent_list(pg):
     pg.goto('https://members.onepeloton.com/')
-    return pg.evaluate("localStorage.getItem('rpzPowerSent:U1')")
+    return pg.evaluate("localStorage.getItem('rpzPowerSent6:U1')")
 
 def pw_of(url):
     q = parse_qs(urlparse(url).fragment)
@@ -83,7 +84,7 @@ with sync_playwright() as p:
 
     # 1. Not turned on: a plain sync, no power read, no &pw
     url = run(pg, '')
-    assert url and 'pz=' in url and '&v=5' in url and '&mhr=176' in url, url
+    assert url and 'pz=' in url and '&v=6' in url and '&mhr=176' in url, url
     assert pw_of(url) is None and not any('performance_graph' in c for c in calls), 'read power while off'
     print('1 off: no power read, no &pw  OK')
 
@@ -99,7 +100,7 @@ with sync_playwright() as p:
     assert t['c'] == H(500) and t['at'] == T0 and t['s'] == 5 and t['ftp'] == 254, {k: t[k] for k in ('w','c','at','ftp','s')}
     assert len(t['p']) == 361 and t['p'][:3] == [100, 101, 102] and t['r'][0] == 85 and t['h'] == [], (t['p'][:3], t['h'])
     assert sum('performance_graph' in c for c in calls) == 5
-    print('2 on: 5 newest classes (skipped Just Ride, running, no-power), 5 s steps, FTP per ride  OK')
+    print('2 on: 5 newest classes (skipped Just Ride, running, no-power), 5 s averages, FTP per ride  OK')
 
     # 3. Next sync without the hash: remembers it's on, but everything is already sent
     calls.clear()
