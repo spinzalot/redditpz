@@ -629,6 +629,14 @@
         <div class="toggle"><input type="checkbox" id="pParty" checked onchange="setParty(this.checked)"><label for="pParty">🎉 Celebrate new check marks (confetti, fireworks)</label></div>
         </div>
       </details>
+      <details class="card set" name="settings" id="setShow" ontoggle="setToggled(this)">
+        <summary><h3>Progress page</h3><span class="setSum" id="sumShow"></span></summary>
+        <div class="setBody">
+        <p class="muted" style="margin:0 0 6px;font-size:14px">What shows at the top of Progress (this device only).</p>
+        <div class="toggle"><input type="checkbox" id="pShowRide" checked onchange="setCardOn('ride', this.checked)"><label for="pShowRide">🚴 Saturday group ride card</label></div>
+        <div class="toggle"><input type="checkbox" id="pShowRecent" checked onchange="setCardOn('recent', this.checked)"><label for="pShowRecent">📈 Recent rides button</label></div>
+        </div>
+      </details>
       <details class="card set" name="settings" id="setNotes" ontoggle="setToggled(this)">
         <summary><h3>Ride notes</h3><span class="setSum" id="sumNotes"></span></summary>
         <div class="setBody">
@@ -1059,8 +1067,21 @@
                     showDone: showDone, sortBy: sortBy, sortAsc: sortAsc, picked: [...picked], friendsOnly: $('bFriendsOnly').checked, zones: showZones, noteTypes: noteTypes, notesOpen: notesOpen };
     try { localStorage.setItem('rpzPrefs', JSON.stringify(prefs)); } catch (e) {}
   }
+  // Progress page cards (this browser only, on unless turned off): 'ride' = the Saturday card, 'recent' = 📈 Recent rides.
+  const CARD_KEYS = { ride: 'rpzShowRide', recent: 'rpzShowRecent' };
+  function cardOn(k) { try { return localStorage.getItem(CARD_KEYS[k]) !== 'off'; } catch (e) { return true; } }
+  function setCardOn(k, on) {
+    try { localStorage.setItem(CARD_KEYS[k], on ? 'on' : 'off'); } catch (e) {}
+    if (k === 'ride') {
+      if (on) loadRide();
+      else { clearTimeout(rideTimer); RIDE = null; $('pRide').classList.add('hidden'); }
+    }
+    updateSetSummaries();
+  }
   function applyPrefs() {
     $('pParty').checked = partyOn();
+    $('pShowRide').checked = cardOn('ride');
+    $('pShowRecent').checked = cardOn('recent');
     const p = loadPrefs();
     if (p.challenge && shownChallenges().some(c => c.id === p.challenge)) $('cChallenge').value = p.challenge;
     lastChallenge = $('cChallenge').value;
@@ -1355,7 +1376,8 @@
     if (!me || !me.rider || !$('sumClasses')) return;
     $('setAdmin').classList.toggle('hidden', !me.admin);
     $('cTimerSync').classList.toggle('hidden', !me.admin);   // beta, staging only: admins until Sean's live site has #at=
-    $('recentBtn').classList.toggle('hidden', !((me.rider.strava && me.rider.strava.connected) || (me.rider.powerRides || []).length));
+    $('recentBtn').classList.toggle('hidden', !cardOn('recent') || !((me.rider.strava && me.rider.strava.connected) || (me.rider.powerRides || []).length));
+    $('sumShow').textContent = 'Saturday ride ' + (cardOn('ride') ? 'on' : 'off') + ' · Recent rides ' + (cardOn('recent') ? 'on' : 'off');
     $('sumClasses').textContent = 'Program rides ' + ($('pPrograms').checked ? 'on' : 'off') + ' · retired ' + ($('pRetired').checked ? 'on' : 'off');
     $('sumNotes').textContent = ['recommendation', 'info'].filter(t => noteTypes[t] !== false).map(t => NOTE_TYPES[t].icon).concat('⚠️').join(' ');
     const vis = { Everyone: 'everyone', Friends: 'friends', Nobody: 'just me' }[me.rider.visibility];
@@ -2011,8 +2033,12 @@
   let RIDE = null, rideSkew = 0, rideTimer = 0, rideOpen = null, rideWhoOpen = false;
   async function loadRide() {
     if (BACKEND !== 'cf') return;
+    // Hidden in Settings › Progress page: no request. A shared ?ride= link or a ?ridedemo rehearsal still shows it.
+    const q = new URLSearchParams(location.search);
+    if (!cardOn('ride') && !q.get('ride') && !(Number(q.get('ridedemo')) > 0)) return;
     try {
       const t0 = Date.now(), r = await api('groupRide', { key: 'sat' }), t1 = Date.now();
+      if (!cardOn('ride') && !q.get('ride') && !(Number(q.get('ridedemo')) > 0)) return;   // turned off while loading
       rideSkew = r.now - (t0 + t1) / 2;
       RIDE = r;
       // ?ridedemo=80: a private rehearsal on this device only, starting this Saturday's card 80 seconds from now
