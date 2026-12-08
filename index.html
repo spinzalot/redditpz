@@ -1389,7 +1389,7 @@
     const n = (me.friends || []).length;
     $('sumBuddies').textContent = [vis && 'Seen by ' + vis, n + ' friend' + (n === 1 ? '' : 's'), me.rider.discordName ? '' : 'no Discord ID'].filter(Boolean).join(' · ');
     const st = me.rider.strava || {};   // one line: Peloton (saved rides) and Strava indicators
-    $('sumGraphs').textContent = 'Peloton ' + (me.rider.powerSave ? '✓' : 'off') + ' · Strava ' + (st.connected ? '✓' : 'pending');
+    $('sumGraphs').textContent = 'Peloton ' + (me.rider.powerSave ? '✓' : 'off') + ' · Strava ' + (st.connected ? '✓' : 'off');
     const ins = (me.signins || []).map(x => providerName(x.provider));
     $('sumAccount').textContent = me.rider.pelotonUsername + (me.rider.verified ? ' ✓' : '') + (ins.length ? ' · ' + ins.join(', ') : '');
   }
@@ -2979,14 +2979,12 @@
   function renderStrava() {
     const st = (me.rider && me.rider.strava) || {};
     setTimeout(updateSetSummaries, 0);
-    // Strava lets this app connect 10 riders until it approves more: others see it grayed out (admins can still connect).
-    const pending = !st.connected && !me.admin;
     $('sStravaBody').innerHTML = st.connected
       ? '<p style="margin:0 0 8px">Connected' + (st.name ? ' as <b>' + esc(st.name) + '</b>' : '') + '. Any ride you post there can be graphed too.</p>' +
         '<button onclick="disconnectStrava()">Disconnect Strava</button>'
-      : (pending ? '<p class="muted" style="margin:0 0 8px"><b>Pending Strava expansion.</b> Strava lets this app connect only 10 riders until it approves more. Use Peloton above in the meantime.</p>' : '') +
+      : '<p class="muted" style="margin:0 0 8px">Graph any ride you post to Strava, including rides from other apps.</p>' +
       // Strava's official "Connect with Strava" button (strava/, from their brand guidelines page); plain button until it's there.
-        '<button type="button" class="stravaBtn"' + (pending ? ' disabled style="opacity:.4;cursor:not-allowed"' : '') + ' onclick="connectStrava()" aria-label="Connect with Strava">' +
+        '<button type="button" class="stravaBtn" onclick="connectStrava()" aria-label="Connect with Strava">' +
         '<img src="strava/btn_strava_connect_with_orange.svg" alt="Connect with Strava" height="48" ' +
         'onerror="this.parentNode.outerHTML=\'<button class=&quot;primary&quot; style=&quot;background:#fc4c02;border-color:#fc4c02&quot; onclick=&quot;connectStrava()&quot;>Connect Strava</button>\'"></button>';
   }

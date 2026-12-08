@@ -18,12 +18,11 @@ with sync_playwright() as p:
     pg.locator('#sGraphs').screenshot(path=SHOTS + '/1-off.png')
     st = pg.evaluate("({ c: !!(me.rider.strava && me.rider.strava.connected), a: !!me.admin })")
     print('  Graphs line:', pg.text_content('#sumGraphs'), '| strava', st)
-    if not st['c'] and not st['a']:
-        assert 'Pending Strava expansion' in pg.text_content('#sStravaBody') and pg.locator('#sStravaBody .stravaBtn').is_disabled()
-    pg.evaluate("me.admin = false; me.rider.strava = {}; renderStrava()")
-    assert 'Pending Strava expansion' in pg.text_content('#sStravaBody') and pg.locator('#sStravaBody .stravaBtn').is_disabled()
-    pg.locator('#sGraphs').screenshot(path=SHOTS + '/0-graphs-pending.png')
-    print('A off by default: Graph copies, one Graphs section, Strava grayed out (pending) for non-admins  OK')
+    pg.evaluate("me.admin = false; me.rider.strava = {}; renderStrava(); updateSetSummaries()")
+    assert 'Pending' not in pg.text_content('#sStravaBody') and pg.locator('#sStravaBody .stravaBtn').is_enabled()
+    assert pg.text_content('#sumGraphs').endswith('Strava off'), pg.text_content('#sumGraphs')
+    pg.locator('#sGraphs').screenshot(path=SHOTS + '/0-graphs-strava-open.png')
+    print('A off by default: Graph copies, one Graphs section, Connect Strava open to every rider  OK')
 
     # B. Turn it on: calls powerSave, shows the one-more-step button to Peloton with #rpzpower=1
     pg.check('#pPower'); pg.wait_for_timeout(500)
