@@ -11,6 +11,7 @@ assert '%' not in code and '\n' not in code
 
 T0 = 1_796_000_000
 H = lambda n: format(n, '032x')
+UID = 'f' * 32   # the Peloton user id (/api/me): 32 hex characters, sent as &pid= (v7)
 # 8 workouts, newest first: 7 qualifying cycling classes, one Just Ride (no class), one running, one with no power
 W = []
 for n in range(10):
@@ -30,11 +31,11 @@ def peloton(route, req):
            'Access-Control-Allow-Headers': 'Authorization', 'content-type': 'application/json'}
     if req.method == 'OPTIONS': return route.fulfill(status=204, headers=hdr)
     calls.append(p + '?' + u.query if 'workouts' in p else p)
-    if p.startswith('/api/user/U1/workouts') and FAIL['n'] > 0:
+    if p.startswith('/api/user/' + UID + '/workouts') and FAIL['n'] > 0:
         FAIL['n'] -= 1
         return route.fulfill(status=500, headers=hdr, body='{}')
-    if p == '/api/me': body = {'id': 'U1', 'username': 'spinzalot', 'cycling_ftp': 240, 'customized_max_heart_rate': 0, 'default_max_heart_rate': 176}
-    elif p.startswith('/api/user/U1/workouts'):
+    if p == '/api/me': body = {'id': UID, 'username': 'spinzalot', 'cycling_ftp': 240, 'customized_max_heart_rate': 0, 'default_max_heart_rate': 176}
+    elif p.startswith('/api/user/' + UID + '/workouts'):
         q = parse_qs(u.query); lim = int(q.get('limit', ['100'])[0]); pg_ = int(q.get('page', ['0'])[0])
         sl = W[pg_ * lim:(pg_ + 1) * lim]
         if any(w.get('bad') for w in sl): return route.fulfill(status=500, headers=hdr, body='{}')
@@ -59,7 +60,7 @@ def run(pg, hash_):
 
 def sent_list(pg):
     pg.goto('https://members.onepeloton.com/')
-    return pg.evaluate("localStorage.getItem('rpzPowerSent6:U1')")
+    return pg.evaluate("localStorage.getItem('rpzPowerSent6:" + UID + "')")
 
 def pw_of(url):
     q = parse_qs(urlparse(url).fragment)
@@ -84,7 +85,7 @@ with sync_playwright() as p:
 
     # 1. Not turned on: a plain sync, no power read, no &pw
     url = run(pg, '')
-    assert url and 'pz=' in url and '&v=6' in url and '&mhr=176' in url, url
+    assert url and 'pz=' in url and '&v=7' in url and '&mhr=176' in url and '&pid=' + UID in url, url   # v7: Peloton user id
     assert pw_of(url) is None and not any('performance_graph' in c for c in calls), 'read power while off'
     print('1 off: no power read, no &pw  OK')
 

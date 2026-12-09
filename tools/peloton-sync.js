@@ -30,8 +30,9 @@
   const SC = typeof completion === 'function';
   const APP = 'https://spinzalot.github.io/redditpz/';
   const POWER_ON = 'https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on?u=';
-  const VERSION = 6;   // sent as &v= so the app can tell an older bookmark (none: before Dec 4; 4: saved rides carry the class title;
-                       // 5: &mhr=, the max heart rate Peloton uses for your zones; 6: saved power is true 5 s averages)
+  const VERSION = 7;   // sent as &v= so the app can tell an older bookmark (none: before Dec 4; 4: saved rides carry the class title;
+                       // 5: &mhr=, the max heart rate Peloton uses for your zones; 6: saved power is true 5 s averages;
+                       // 7: &pid=, your Peloton user id, which verifies your name in the app)
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;z-index:2147483647;top:12px;left:12px;right:12px;margin:0 auto;max-width:440px;padding:14px 16px;' +
     'background:#fff;color:#111;font:15px/1.45 -apple-system,system-ui,sans-serif;border:2px solid #0d9488;border-radius:12px;' +
@@ -231,8 +232,11 @@
       // The max heart rate Peloton uses for your heart-rate zones: yours if you set one, else its estimate from your
       // birthday. The app shades the zones on your graphs with it (kept on that device only).
       const mhr = Math.round(Number(me.customized_max_heart_rate) || Number(me.default_max_heart_rate) || 0);
+      // Your Peloton user id (from /api/me, the account signed in here): the app verifies your name with it, and
+      // knows it's still you after you rename your Peloton account.
+      const pid = /^[0-9a-f]{32}$/.test(me.id || '') ? me.id : '';
       open(APP + '#pz=' + data + '&f=' + (full ? 1 : 0) + '&from=' + cutoff + '&u=' + encodeURIComponent(me.username || '') +
-        (pw ? '&pw=' + pw : '') + (mhr >= 120 && mhr <= 230 ? '&mhr=' + mhr : '') + '&v=' + VERSION);
+        (pid ? '&pid=' + pid : '') + (pw ? '&pw=' + pw : '') + (mhr >= 120 && mhr <= 230 ? '&mhr=' + mhr : '') + '&v=' + VERSION);
     } catch (e) {
       fail(e.name === 'AbortError' ? 'Peloton didn\'t answer in time. Try again.' : e.message);
     }

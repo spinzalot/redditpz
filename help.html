@@ -24,7 +24,11 @@
 <div id="helpContent">
 
 <details id="h-new" data-k="new, changes, updates, release notes, latest, changelog"><summary>What's new</summary><div class="hb">
-<details class="wn" name="whatsnew" open><summary>Tue, Dec 8</summary><ul>
+<details class="wn" name="whatsnew" open><summary>Wed, Dec 9</summary><ul>
+  <li><span style="display:inline-flex;align-items:center;justify-content:center;width:1.05em;height:1.05em;border-radius:50%;background:#1d9bf0;color:#fff;font-size:.72em;font-weight:700">✓</span> <b>Verified names:</b> sync with Rides Sync and the app checks the rides came from your own Peloton account, then shows a blue check beside your name to friends, buddies and the Saturday ride. Update Rides Sync first (the shortcut, or copy or drag the bookmark again). Settings ⚙ › Account shows yours.</li>
+  <li>Renamed your Peloton account? Once you're verified, your next Rides Sync syncs anyway and takes your new name.</li>
+</ul></details>
+<details class="wn" name="whatsnew"><summary>Tue, Dec 8</summary><ul>
   <li>Don't need the Saturday group ride card or the 📈 Recent rides button? Hide either one in Settings ⚙ › <b>Progress page</b>. Both stay on unless you turn them off, and the setting is kept on each phone or computer.</li>
 </ul></details>
 <details class="wn" name="whatsnew"><summary>Mon, Dec 7</summary><ul>
@@ -215,7 +219,7 @@
     <li><b>Tip: put Rides Sync at the top of Share</b> (once): open Share in Safari, scroll to the bottom and tap <b>Edit Actions…</b>. Scroll down to Rides Sync and tap the green <b>+</b> beside it. Scroll back up to <b>Favorites</b>, drag Rides Sync to the top by its <b>☰</b> handle, and tap the blue <b>✓</b> at the top right. From then on it's the first action under the app icons, no scrolling.</li>
     <li>Problems show in the box on Peloton's page. Nothing happens? Check Allow Running Scripts is on.</li>
   </ul>
-  <p><b>🔒 Is it safe?</b> Rides Sync is a small program saved as a bookmark. Like any bookmarklet, it runs on the page where you tap it, with that page's access, so only add bookmarklets from sources you trust. <b>Get Rides Sync only from this app's Sync options, never from a copy someone pastes in a chat.</b> It uses your Peloton sign-in only to read your own workouts from Peloton, and your sign-in never leaves Peloton's page. It sends your rides (and the max heart rate Peloton uses for your zones) to this app in the link, and asks this app's server one thing: whether Saved power is on. It runs only when you tap it, and never changes by itself: your copy stays as you added it until you replace it. Its code is public on <a href="https://github.com/spinzalot/redditpz/blob/main/tools/peloton-sync.js" target="_blank" rel="noopener">GitHub</a>. You can delete the bookmark any time.</p>
+  <p><b>🔒 Is it safe?</b> Rides Sync is a small program saved as a bookmark. Like any bookmarklet, it runs on the page where you tap it, with that page's access, so only add bookmarklets from sources you trust. <b>Get Rides Sync only from this app's Sync options, never from a copy someone pastes in a chat.</b> It uses your Peloton sign-in only to read your own workouts from Peloton, and your sign-in never leaves Peloton's page. It sends your rides (with your Peloton username and user ID, which verify your name, and the max heart rate Peloton uses for your zones) to this app in the link, and asks this app's server one thing: whether Saved power is on. It runs only when you tap it, and never changes by itself: your copy stays as you added it until you replace it. Its code is public on <a href="https://github.com/spinzalot/redditpz/blob/main/tools/peloton-sync.js" target="_blank" rel="noopener">GitHub</a>. You can delete the bookmark any time.</p>
   <p><b>Easiest, if you use Chrome on your computer and phone:</b> drag the <b>⤓ Rides Sync</b> button in Sync options to Chrome's bookmarks bar on your computer. With Chrome signed in to the same Google account on both (bookmark sync on), it appears on your phone a minute later, with nothing to paste. To use it on the phone, see <b>Android</b> under "Use it" below; it works the same in Chrome on an iPhone.</p>
   <p><b>Or set it up on each device</b>, from Sync options:</p>
   <ul>
@@ -325,7 +329,7 @@
   <p>In a class list, tap <b>📝 Notes</b> to open them. Turn Info or Recommendations off in Settings ⚙ › Ride notes.</p>
 </div></details>
 
-<details id="h-buddies" data-k="friends, ride with, group, discord, ping, mention, who can see me, visibility, privacy, 👥, out of date, not updated, refresh, delay"><summary>Buddies</summary><div class="hb">
+<details id="h-buddies" data-k="friends, ride with, group, discord, ping, mention, who can see me, visibility, privacy, 👥, out of date, not updated, refresh, delay, blue check, verified"><summary>Buddies</summary><div class="hb">
   <ul>
     <li>Tap <b>👥</b> beside your score to see who else still needs each class. It starts off on every visit.</li>
     <li><b>Tap names</b> to ride with them. <b>Friends only</b> limits it to your friends.</li>
@@ -333,7 +337,20 @@
     <li>Class lists name them: "👥 Still need it: …".</li>
     <li><b>Buddy</b> on a class writes a post mentioning your picks (or everyone who needs it). Add your <b>Discord user ID</b> in Settings ⚙ › Buddies so posts can ping you.</li>
     <li><b>Who can see me</b> (Settings ⚙ › Buddies): Everyone, Friends, or Just me.</li>
+    <li>A <b>blue check</b> beside a name means it's verified by sync (see <b>Verified names</b>).</li>
     <li>Buddy counts refresh every few minutes, so a buddy's ride from just now may take up to 5 minutes to show. Your own rides show as soon as you sync, and privacy changes apply at once.</li>
+  </ul>
+</div></details>
+
+<details id="h-verified" data-k="verified, verify, verification, blue check, blue tick, badge, check mark, ✓, real, impostor, fake, someone else, my name, username taken, renamed, rename, changed username, new username, peloton id, proof"><summary>Verified names (blue check)</summary><div class="hb">
+  <p>A <span style="display:inline-flex;align-items:center;justify-content:center;width:1.05em;height:1.05em;border-radius:50%;background:#1d9bf0;color:#fff;font-size:.72em;font-weight:700">✓</span> <b>blue check</b> beside a name means that rider synced with Rides Sync from that very Peloton account, so the name is really theirs. (A green ✓ is a class you rode, a gray ✓ one you marked by hand.)</p>
+  <ul>
+    <li><b>Get yours:</b> sync with <b>Rides Sync</b> (the bookmark or the iPhone shortcut) while signed in to Peloton as yourself. Rides Sync reads your Peloton account and tells the app its ID; if its username matches yours here, you're verified, and the app takes Peloton's exact capitals. A workouts file can't verify you.</li>
+    <li><b>Older Rides Sync?</b> Update it from the Sync panel (the shortcut, or copy or drag the bookmark again) first: older ones don't send your Peloton ID.</li>
+    <li><b>See yours:</b> Settings ⚙ › Account says <b>Verified by sync</b>, or how to get verified.</li>
+    <li><b>Where it shows:</b> your friends list, friend search, buddies and the Saturday ride's In/Maybe list.</li>
+    <li><b>Renamed on Peloton?</b> Once you're verified, a Rides Sync sync from the same Peloton account still works, and your name here changes to match. If another rider here already uses your new name, you keep the old one and the app tells you.</li>
+    <li><b>One Peloton account, one app account:</b> if you sign in a different way (Discord instead of Google, say), Rides Sync refuses to verify a second account. Sign in the way you did before, or add the new sign-in from Settings ⚙ › Account on your first account.</li>
   </ul>
 </div></details>
 
@@ -361,9 +378,9 @@
   </ul>
 </div></details>
 
-<details id="h-privacy" data-k="privacy, data, stored, delete, remove, who sees, strava data, saved power, power data, admins, password, passwords, login, credentials"><summary>Your data and privacy</summary><div class="hb">
+<details id="h-privacy" data-k="privacy, data, stored, delete, remove, who sees, strava data, saved power, power data, admins, password, passwords, login, credentials, peloton id, verified"><summary>Your data and privacy</summary><div class="hb">
   <p><b>No passwords, ever:</b> the app never asks for, sees or stores a password for Peloton, Strava, Discord, Google or anything else. You sign in on Discord's or Google's own page, and Rides Sync uses the Peloton sign-in already open in your browser.</p>
-  <p>The app keeps your sign-in, your Peloton username, your rides of program and challenge classes, and your choices in the app. If you turn on Saved power, it also keeps the power, cadence and heart rate of your last 5 rides, seen only by you and deleted when you turn it off. It never stores your Strava rides, and only you see your Strava data. App admins can see which Peloton usernames have connected Strava and which sign-in services they use, but nothing from Strava itself. No ads, no tracking, nothing sold: just daily usage counts (no ride data) to plan running costs.</p>
+  <p>The app keeps your sign-in, your Peloton username (and, once a Rides Sync sync verifies it, your Peloton user ID and the date; others see only the blue check), your rides of program and challenge classes, and your choices in the app. If you turn on Saved power, it also keeps the power, cadence and heart rate of your last 5 rides, seen only by you and deleted when you turn it off. It never stores your Strava rides, and only you see your Strava data. App admins can see which Peloton usernames have connected Strava and which sign-in services they use, but nothing from Strava itself. No ads, no tracking, nothing sold: just daily usage counts (no ride data) to plan running costs.</p>
   <p><a href="privacy.html" target="_blank" rel="noopener">Read the full privacy page</a></p>
 </div></details>
 

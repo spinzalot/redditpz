@@ -358,6 +358,9 @@
     .list .item:first-child { border-top:none; }
     .list .title { font-weight:600; }
     .list .done { color:var(--done); }
+    /* Blue check: a name verified by a Rides Sync sync (green ✓ = ridden class, gray ✓ = hand mark). */
+    .vchk { display:inline-flex; align-items:center; justify-content:center; width:1.05em; height:1.05em; margin-left:3px; border-radius:50%;
+            background:#1d9bf0; color:#fff; font-size:.72em; font-weight:700; line-height:1; vertical-align:.08em; }
     /* Hand check in a library Challenge's list: empty circle = mark done, gray ✓ = marked by you (tap to remove). */
     .list .mk { position:relative; display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px;
                 margin:0 7px 0 0; padding:0; border:1.5px solid #c7c7cc; border-radius:50%; background:#fff; color:#8e8e93;
@@ -688,6 +691,7 @@
         <summary><h3>Account</h3><span class="setSum" id="sumAccount"></span></summary>
         <div class="setBody">
         <div class="setRow"><span class="muted" style="font-size:14px">Signed in as <b id="setName"></b></span><button onclick="signOut()">Sign out</button></div>
+        <div id="setVerified" class="muted" style="font-size:14px;margin:4px 0 10px"></div>
         <div id="sSignins" class="hidden"><div class="setSub">Sign in with</div><div id="sSigninsBody"></div></div>
         </div>
       </details>
@@ -1122,6 +1126,7 @@
     if (name === 'Buddies') { renderSettingsSummary(); loadBuddies(); }
     if (name === 'Settings') {
       $('setName').textContent = me.rider ? me.rider.pelotonUsername : '';
+      renderVerified();
       fillSettings();
       document.querySelectorAll('#pSettings > details').forEach(d => { d.open = d.id === scrollTo; });
       updateSetSummaries();
@@ -1386,7 +1391,18 @@
     const st = me.rider.strava || {};   // one line: Peloton (saved rides) and Strava indicators
     $('sumGraphs').textContent = 'Peloton ' + (me.rider.powerSave ? '✓' : 'off') + ' · Strava ' + (st.connected ? '✓' : 'pending');
     const ins = (me.signins || []).map(x => providerName(x.provider));
-    $('sumAccount').textContent = me.rider.pelotonUsername + (ins.length ? ' · ' + ins.join(', ') : '');
+    $('sumAccount').textContent = me.rider.pelotonUsername + (me.rider.verified ? ' ✓' : '') + (ins.length ? ' · ' + ins.join(', ') : '');
+  }
+  // Settings › Account: is my Peloton name verified (a Rides Sync sync from that Peloton account)?
+  function renderVerified() {
+    const r = me && me.rider;
+    if (!r) { $('setVerified').innerHTML = ''; return; }
+    $('setVerified').innerHTML = r.verified
+      ? vchk(true) + ' Verified by sync' + (r.verifiedOn ? ' on ' + esc(new Date(r.verifiedOn).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })) : '') +
+        ': your rides came from Peloton account ' + esc(r.pelotonUsername) + '.'
+      : 'Not verified yet. <a href="#" onclick="showTab(\'Sync\'); return false">Sync with Rides Sync</a> ' +
+        'to verify your Peloton name (a blue check others see).';
+    $('setVerified').insertAdjacentHTML('beforeend', '<button type="button" class="hq" onclick="openHelp(\'verified\')" aria-label="Help" title="Help">?</button>');
   }
   (function () {   // keep --hdrH equal to the header's height (it grows when the picker wraps below the title)
     const h = document.querySelector('header'), set = () => document.documentElement.style.setProperty('--hdrH', h.offsetHeight + 'px');
@@ -2103,8 +2119,8 @@
         '<div class="rWho">' + (ins.length || maybes.length
           ? '<span style="cursor:pointer" onclick="rideWhoOpen=!rideWhoOpen; renderRide()"><b>' + ins.length + ' in</b>' +
             (maybes.length ? ' · ' + maybes.length + ' maybe' : '') + ' <span class="muted">' + (rideWhoOpen ? '▾' : '▸') + '</span></span>' +
-            (rideWhoOpen ? '<div class="muted" style="margin-top:4px">' + ins.map(x => esc(x.name)).join(', ') +
-              (maybes.length ? (ins.length ? '<br>' : '') + 'Maybe: ' + maybes.map(x => esc(x.name)).join(', ') : '') + '</div>' : '')
+            (rideWhoOpen ? '<div class="muted" style="margin-top:4px">' + ins.map(x => esc(x.name) + vchk(x.verified)).join(', ') +
+              (maybes.length ? (ins.length ? '<br>' : '') + 'Maybe: ' + maybes.map(x => esc(x.name) + vchk(x.verified)).join(', ') : '') + '</div>' : '')
           : '<span class="muted">Be the first in.</span>') + '</div>' +
         classButtons({ id: c.id, title: c.title, done: false },
           '<button type="button" onclick="copyRideLink(this)">' + ICON.link + 'Link</button>') +
@@ -2148,7 +2164,7 @@
     return f.name.toLowerCase().indexOf(expected) === 0 ||
       confirm('This file is named "' + f.name + '", not ' + me.rider.pelotonUsername + '_workouts.csv. Sync it anyway?');
   }
-  async function syncFile(f, fromIcon, text, fromAt) {
+  async function syncFile(f, fromIcon, text, fromAt, account) {
     if (!fromIcon && !rightName(f)) return;
     $('sBtn').disabled = true; $('sBtn').textContent = 'Syncing... up to a minute';
     syncIconState('spin');
@@ -2158,7 +2174,7 @@
       // full / from tell the server what this sync covered (a full sync clears challenges owing one). A file sent as
       // is (unexpected format) says nothing, and the server judges by its size.
       const cover = slim.asIs ? {} : { full: !!slim.full, from: slim.full ? 0 : Math.max(slim.cutoff || 0, fromAt || 0) };
-      const r = await api('sync', Object.assign({ csvText: slim.csv }, cover));   // one trip: sync + what's new + refreshed profile
+      const r = await api('sync', Object.assign({ csvText: slim.csv }, cover, account || {}));   // one trip: sync + what's new + refreshed profile
       $('sOut').textContent = 'Sent ' + slim.kept + ' of ' + slim.total + ' workouts in the file (' +
         (slim.full ? 'full history' : 'cycling rides from a week before your newest stored ride') + ').\n\n' + r.report;
       $('sDetails').classList.remove('hidden');
@@ -2171,6 +2187,8 @@
       if (slim.newest) try { localStorage.setItem(newestKey(), String(slim.newest)); } catch (e) {}
       showSyncResult(r.newly || []);
       showTab('Progress');
+      if (r.verify && r.verify.notice) toast(r.verify.notice);   // verified, renamed, or a new name another account holds
+      $('whoState').textContent = me.rider.pelotonUsername;   // Peloton's casing, or a rename
       ok = true;
     } catch (e) { showError(e); }
     finally { $('sBtn').disabled = false; $('sBtn').textContent = 'Sync'; syncIconState(ok ? 'ok' : ''); }
@@ -2261,12 +2279,13 @@
   // The bookmarklet opens this page with the rides in the #fragment (#pz=…&u=<Peloton username>). The fragment
   // never reaches a server. Take it off the address at once, keep it for this tab until signed in, then sync it
   // through the same path as a workouts file.
-  const PELOTON_BOOKMARKLET = "javascript:void((()=>{const U=typeof completion==\"function\",Y=\"https://spinzalot.github.io/redditpz/\",Z=\"https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on?u=\",H=6,k=document.createElement(\"div\");k.style.cssText=\"position:fixed;z-index:2147483647;top:12px;left:12px;right:12px;margin:0 auto;max-width:440px;padding:14px 16px;background:#fff;color:#111;font:15px/1.45 -apple-system,system-ui,sans-serif;border:2px solid #0d9488;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.3);white-space:pre-wrap\",k.onclick=()=>k.remove(),document.body.appendChild(k);const y=t=>{k.textContent=\"RPZ: \"+t},J=t=>y(t+\" (Tap to close.)\"),K=t=>{location.href=t};if(U&&completion(),!/(^|\\.)onepeloton\\.com$/.test(location.hostname)){J(\"Open members.onepeloton.com, sign in, then run this \"+(U?\"shortcut\":\"bookmark\")+\" there.\");return}const V=(t,r)=>{if(t&&t.expiresAt)return Number(t.expiresAt);try{return JSON.parse(atob(r.split(\".\")[1].replace(/-/g,\"+\").replace(/_/g,\"/\"))).exp||0}catch{return 0}},_=[];[localStorage,sessionStorage].forEach(t=>{for(let r=0;r<t.length;r++)try{const o=JSON.parse(t.getItem(t.key(r))),s=o&&(o.body||o),c=s&&(s.access_token||s.token&&s.token.access_token);c&&!_.some(u=>u.t===c)&&_.push({t:c,exp:V(o,c)})}catch{}});const j=Date.now()/1e3;_.sort((t,r)=>(r.exp>j)-(t.exp>j)||r.exp-t.exp);let M=_.length?_[0].t:\"\";const D=(t,r)=>{const o=new AbortController;return setTimeout(()=>o.abort(),15e3),fetch(\"https://api.onepeloton.com\"+t,{credentials:\"include\",headers:r?{Authorization:\"Bearer \"+r}:{},signal:o.signal})},G=t=>new Promise(r=>setTimeout(r,t));let T=\"your Peloton account\";const C=async(t,r)=>{let o=null;for(let s=0;;s++){o=await D(t,M);for(let c=1;o.status===401&&c<_.length;c++)M=_[c].t,o=await D(t,M);if(!(o.status>=500||o.status===429)||s>=2||r)break;await G(s?3e3:1e3)}if(o.status===401)throw new Error(\"Peloton says you are signed out. Sign in on this page and try again.\");if(!o.ok)throw new Error(\"Peloton answered \"+o.status+\" while reading \"+T+(o.status>=500?\". That's a problem on Peloton's side: try again in a few minutes, or sync with your workouts file.\":\".\"));return o.json()},E=t=>String(t).padStart(2,\"0\"),F=t=>{const r=new Date(t*1e3);return r.getUTCFullYear()+\"-\"+E(r.getUTCMonth()+1)+\"-\"+E(r.getUTCDate())+\" \"+E(r.getUTCHours())+\":\"+E(r.getUTCMinutes())+\" (+00:00)\"},Q=t=>'\"'+String(t??\"\").replace(/\"/g,'\"\"')+'\"',W=t=>{let r=\"\";for(let o=0;o<t.length;o+=32768)r+=String.fromCharCode.apply(null,t.subarray(o,o+32768));return btoa(r).replace(/\\+/g,\"-\").replace(/\\//g,\"_\").replace(/=+$/,\"\")},$=async t=>{const r=new TextEncoder().encode(t);if(window.CompressionStream)try{const o=new CompressionStream(\"deflate-raw\"),s=o.writable.getWriter();return s.write(r),s.close(),\"1.\"+W(new Uint8Array(await new Response(o.readable).arrayBuffer()))}catch{}return\"0.\"+W(r)},N=5,X=async(t,r,o)=>{const[s,c]=await Promise.all([C(\"/api/workout/\"+t.id+\"/performance_graph?every_n=1\"),C(\"/api/workout/\"+t.id).catch(()=>({}))]),u=s.seconds_since_pedaling_start||[],h=u.length?Math.floor((u[u.length-1]-1)/N)+1:0,x=f=>{const g=(s.metrics||[]).find(m=>m.slug===f),l=g&&g.values||[];if(!l.length)return[];const O=new Array(h).fill(0),d=new Array(h).fill(0);return u.forEach((m,b)=>{const S=Math.floor((m-1)/N);S>=0&&S<h&&l[b]!=null&&(O[S]+=l[b],d[S]++)}),O.map((m,b)=>d[b]?Math.round(m/d[b]):0)},P=c.ftp_info&&c.ftp_info.ftp||o||0;return{w:t.id,c:r.id,t:r.title||\"\",m:Math.round((r.duration||0)/60),at:t.start_time,ftp:Math.round(P),s:N,p:x(\"output\"),h:x(\"heart_rate\"),r:x(\"cadence\")}};(async()=>{try{y(\"Reading your Peloton account\\u2026\");const t=await C(\"/api/me\"),r=\"rpzSyncedTo:\"+t.id;let o=0;try{o=Number(localStorage.getItem(r))||0}catch{}const s=/rpzfull/.test(location.hash)||!o,c=s?0:o-7*86400,u=(e,n)=>\"/api/user/\"+t.id+\"/workouts?joins=peloton.ride,peloton.ride.instructor&limit=\"+e+\"&sort_by=-created&page=\"+n;let h=0;const x=async(e,n)=>{const i=n>10?10:1;let p=[];for(let a=0;a<n;a+=i)try{p=p.concat((await C(u(i,(e+a)/i),!0)).data||[])}catch(w){if(!/answered 5/.test(w.message))throw w;if(i>1)p=p.concat(await x(e+a,i));else if(++h>20)throw w}return p},P=async e=>{try{return await C(u(100,e))}catch(n){if(!/answered 5/.test(n.message))throw n;return y(\"Peloton has trouble with some of your rides around number \"+(e*100+1)+\". Reading around them\\u2026\"),{data:await x(e*100,100)}}};T=\"your newest rides\";const f=await P(0),g=Math.min(f.page_count||1,200);let l=f.data||[];const O=e=>{const n=e.data||[];return!n.length||n[n.length-1].start_time<c};if(s)for(let e=1;e<g;e+=4){y(\"Reading all your rides\\u2026 \"+Math.min(e*100,f.total||0)+\" of \"+(f.total||\"?\")),T=\"your rides (pages \"+(e+1)+\" to \"+Math.min(e+4,g)+\" of \"+g+\")\";const n=[];for(let i=e;i<Math.min(e+4,g);i++)n.push(P(i));(await Promise.all(n)).forEach(i=>{l=l.concat(i.data||[])})}else{for(let e=1,n=f;e<g&&!O(n);e++)y(\"Reading your newest rides\\u2026 page \"+(e+1)),T=\"your newest rides (page \"+(e+1)+\")\",n=await P(e),l=l.concat(n.data||[]);l=l.filter(e=>e.start_time>=c)}const d=[[\"Workout Timestamp\",\"Instructor Name\",\"Length (minutes)\",\"Fitness Discipline\",\"Title\",\"Class Timestamp\"]];if(l.forEach(e=>{const n=e.ride||e.peloton&&e.peloton.ride||{};e.fitness_discipline!==\"cycling\"||!n.original_air_time||!n.duration||!e.start_time||d.push([F(e.start_time),n.instructor&&n.instructor.name||\"\",Math.round(n.duration/60),\"Cycling\",n.title||\"\",F(n.original_air_time)])}),d.length===1&&s)throw new Error(\"No cycling classes found in your Peloton workouts.\");const m=l.reduce((e,n)=>n.fitness_discipline===\"cycling\"?Math.max(e,n.start_time||0):e,0),b=d.map(e=>e.map(Q).join(\",\")).join(JSON.parse('\"\\\\n\"')),S=await $(b),z=\"rpzPowerSent6:\"+t.id;let R=!1,B=!1,L=!1,v=[];try{const e=new AbortController;setTimeout(()=>e.abort(),5e3);const n=await(await fetch(Z+encodeURIComponent(t.username||\"\"),{signal:e.signal})).json();R=n.on===!0,L=n.fresh===!0,B=!0}catch{}try{(B&&!R||L)&&localStorage.removeItem(z),v=JSON.parse(localStorage.getItem(z)||\"[]\")}catch{}let A=\"\";if(R){const e=new Set,n=[];(f.data||[]).concat(l).forEach(a=>{const w=a.ride||a.peloton&&a.peloton.ride||{};e.has(a.id)||n.length>=5||(e.add(a.id),!(a.fitness_discipline!==\"cycling\"||a.status!==\"COMPLETE\"||!/^[0-9a-f]{32}$/.test(w.id||\"\")||!(a.total_work>0))&&n.push({w:a,id:w.id,ride:w}))});const i=n.filter(a=>v.indexOf(a.w.id)<0),p=[];for(let a=0;a<i.length;a++){y(\"Saving the power from your newest rides\\u2026 \"+(a+1)+\" of \"+i.length);try{p.push(await X(i[a].w,i[a].ride,t.cycling_ftp||t.cycling_workout_ftp))}catch{}}A=p.length?await $(JSON.stringify(p)):\"-\";try{localStorage.setItem(z,JSON.stringify(p.map(a=>a.w).concat(v).slice(0,20)))}catch{}}y((s?\"Found \"+(d.length-1)+\" cycling classes.\":d.length-1+\" recent cycling classes.\")+(h?\" (Skipped \"+h+\" workout\"+(h===1?\"\":\"s\")+\" Peloton couldn't read.)\":\"\")+\" Opening RPZ Challenges\\u2026\");try{m>o&&localStorage.setItem(r,String(m))}catch{}const I=Math.round(Number(t.customized_max_heart_rate)||Number(t.default_max_heart_rate)||0);K(Y+\"#pz=\"+S+\"&f=\"+(s?1:0)+\"&from=\"+c+\"&u=\"+encodeURIComponent(t.username||\"\")+(A?\"&pw=\"+A:\"\")+(I>=120&&I<=230?\"&mhr=\"+I:\"\")+\"&v=\"+H)}catch(t){J(t.name===\"AbortError\"?\"Peloton didn't answer in time. Try again.\":t.message)}})()})())";   // built by tools/build-bookmarklet.sh
+  const PELOTON_BOOKMARKLET = "javascript:void((()=>{const U=typeof completion==\"function\",Z=\"https://spinzalot.github.io/redditpz/\",H=\"https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on?u=\",K=7,k=document.createElement(\"div\");k.style.cssText=\"position:fixed;z-index:2147483647;top:12px;left:12px;right:12px;margin:0 auto;max-width:440px;padding:14px 16px;background:#fff;color:#111;font:15px/1.45 -apple-system,system-ui,sans-serif;border:2px solid #0d9488;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.3);white-space:pre-wrap\",k.onclick=()=>k.remove(),document.body.appendChild(k);const y=t=>{k.textContent=\"RPZ: \"+t},J=t=>y(t+\" (Tap to close.)\"),V=t=>{location.href=t};if(U&&completion(),!/(^|\\.)onepeloton\\.com$/.test(location.hostname)){J(\"Open members.onepeloton.com, sign in, then run this \"+(U?\"shortcut\":\"bookmark\")+\" there.\");return}const G=(t,r)=>{if(t&&t.expiresAt)return Number(t.expiresAt);try{return JSON.parse(atob(r.split(\".\")[1].replace(/-/g,\"+\").replace(/_/g,\"/\"))).exp||0}catch{return 0}},_=[];[localStorage,sessionStorage].forEach(t=>{for(let r=0;r<t.length;r++)try{const o=JSON.parse(t.getItem(t.key(r))),s=o&&(o.body||o),c=s&&(s.access_token||s.token&&s.token.access_token);c&&!_.some(u=>u.t===c)&&_.push({t:c,exp:G(o,c)})}catch{}});const j=Date.now()/1e3;_.sort((t,r)=>(r.exp>j)-(t.exp>j)||r.exp-t.exp);let M=_.length?_[0].t:\"\";const D=(t,r)=>{const o=new AbortController;return setTimeout(()=>o.abort(),15e3),fetch(\"https://api.onepeloton.com\"+t,{credentials:\"include\",headers:r?{Authorization:\"Bearer \"+r}:{},signal:o.signal})},Q=t=>new Promise(r=>setTimeout(r,t));let T=\"your Peloton account\";const C=async(t,r)=>{let o=null;for(let s=0;;s++){o=await D(t,M);for(let c=1;o.status===401&&c<_.length;c++)M=_[c].t,o=await D(t,M);if(!(o.status>=500||o.status===429)||s>=2||r)break;await Q(s?3e3:1e3)}if(o.status===401)throw new Error(\"Peloton says you are signed out. Sign in on this page and try again.\");if(!o.ok)throw new Error(\"Peloton answered \"+o.status+\" while reading \"+T+(o.status>=500?\". That's a problem on Peloton's side: try again in a few minutes, or sync with your workouts file.\":\".\"));return o.json()},E=t=>String(t).padStart(2,\"0\"),$=t=>{const r=new Date(t*1e3);return r.getUTCFullYear()+\"-\"+E(r.getUTCMonth()+1)+\"-\"+E(r.getUTCDate())+\" \"+E(r.getUTCHours())+\":\"+E(r.getUTCMinutes())+\" (+00:00)\"},X=t=>'\"'+String(t??\"\").replace(/\"/g,'\"\"')+'\"',F=t=>{let r=\"\";for(let o=0;o<t.length;o+=32768)r+=String.fromCharCode.apply(null,t.subarray(o,o+32768));return btoa(r).replace(/\\+/g,\"-\").replace(/\\//g,\"_\").replace(/=+$/,\"\")},W=async t=>{const r=new TextEncoder().encode(t);if(window.CompressionStream)try{const o=new CompressionStream(\"deflate-raw\"),s=o.writable.getWriter();return s.write(r),s.close(),\"1.\"+F(new Uint8Array(await new Response(o.readable).arrayBuffer()))}catch{}return\"0.\"+F(r)},N=5,q=async(t,r,o)=>{const[s,c]=await Promise.all([C(\"/api/workout/\"+t.id+\"/performance_graph?every_n=1\"),C(\"/api/workout/\"+t.id).catch(()=>({}))]),u=s.seconds_since_pedaling_start||[],h=u.length?Math.floor((u[u.length-1]-1)/N)+1:0,x=f=>{const g=(s.metrics||[]).find(m=>m.slug===f),l=g&&g.values||[];if(!l.length)return[];const O=new Array(h).fill(0),d=new Array(h).fill(0);return u.forEach((m,b)=>{const S=Math.floor((m-1)/N);S>=0&&S<h&&l[b]!=null&&(O[S]+=l[b],d[S]++)}),O.map((m,b)=>d[b]?Math.round(m/d[b]):0)},P=c.ftp_info&&c.ftp_info.ftp||o||0;return{w:t.id,c:r.id,t:r.title||\"\",m:Math.round((r.duration||0)/60),at:t.start_time,ftp:Math.round(P),s:N,p:x(\"output\"),h:x(\"heart_rate\"),r:x(\"cadence\")}};(async()=>{try{y(\"Reading your Peloton account\\u2026\");const t=await C(\"/api/me\"),r=\"rpzSyncedTo:\"+t.id;let o=0;try{o=Number(localStorage.getItem(r))||0}catch{}const s=/rpzfull/.test(location.hash)||!o,c=s?0:o-7*86400,u=(e,n)=>\"/api/user/\"+t.id+\"/workouts?joins=peloton.ride,peloton.ride.instructor&limit=\"+e+\"&sort_by=-created&page=\"+n;let h=0;const x=async(e,n)=>{const i=n>10?10:1;let p=[];for(let a=0;a<n;a+=i)try{p=p.concat((await C(u(i,(e+a)/i),!0)).data||[])}catch(w){if(!/answered 5/.test(w.message))throw w;if(i>1)p=p.concat(await x(e+a,i));else if(++h>20)throw w}return p},P=async e=>{try{return await C(u(100,e))}catch(n){if(!/answered 5/.test(n.message))throw n;return y(\"Peloton has trouble with some of your rides around number \"+(e*100+1)+\". Reading around them\\u2026\"),{data:await x(e*100,100)}}};T=\"your newest rides\";const f=await P(0),g=Math.min(f.page_count||1,200);let l=f.data||[];const O=e=>{const n=e.data||[];return!n.length||n[n.length-1].start_time<c};if(s)for(let e=1;e<g;e+=4){y(\"Reading all your rides\\u2026 \"+Math.min(e*100,f.total||0)+\" of \"+(f.total||\"?\")),T=\"your rides (pages \"+(e+1)+\" to \"+Math.min(e+4,g)+\" of \"+g+\")\";const n=[];for(let i=e;i<Math.min(e+4,g);i++)n.push(P(i));(await Promise.all(n)).forEach(i=>{l=l.concat(i.data||[])})}else{for(let e=1,n=f;e<g&&!O(n);e++)y(\"Reading your newest rides\\u2026 page \"+(e+1)),T=\"your newest rides (page \"+(e+1)+\")\",n=await P(e),l=l.concat(n.data||[]);l=l.filter(e=>e.start_time>=c)}const d=[[\"Workout Timestamp\",\"Instructor Name\",\"Length (minutes)\",\"Fitness Discipline\",\"Title\",\"Class Timestamp\"]];if(l.forEach(e=>{const n=e.ride||e.peloton&&e.peloton.ride||{};e.fitness_discipline!==\"cycling\"||!n.original_air_time||!n.duration||!e.start_time||d.push([$(e.start_time),n.instructor&&n.instructor.name||\"\",Math.round(n.duration/60),\"Cycling\",n.title||\"\",$(n.original_air_time)])}),d.length===1&&s)throw new Error(\"No cycling classes found in your Peloton workouts.\");const m=l.reduce((e,n)=>n.fitness_discipline===\"cycling\"?Math.max(e,n.start_time||0):e,0),b=d.map(e=>e.map(X).join(\",\")).join(JSON.parse('\"\\\\n\"')),S=await W(b),z=\"rpzPowerSent6:\"+t.id;let R=!1,B=!1,L=!1,v=[];try{const e=new AbortController;setTimeout(()=>e.abort(),5e3);const n=await(await fetch(H+encodeURIComponent(t.username||\"\"),{signal:e.signal})).json();R=n.on===!0,L=n.fresh===!0,B=!0}catch{}try{(B&&!R||L)&&localStorage.removeItem(z),v=JSON.parse(localStorage.getItem(z)||\"[]\")}catch{}let A=\"\";if(R){const e=new Set,n=[];(f.data||[]).concat(l).forEach(a=>{const w=a.ride||a.peloton&&a.peloton.ride||{};e.has(a.id)||n.length>=5||(e.add(a.id),!(a.fitness_discipline!==\"cycling\"||a.status!==\"COMPLETE\"||!/^[0-9a-f]{32}$/.test(w.id||\"\")||!(a.total_work>0))&&n.push({w:a,id:w.id,ride:w}))});const i=n.filter(a=>v.indexOf(a.w.id)<0),p=[];for(let a=0;a<i.length;a++){y(\"Saving the power from your newest rides\\u2026 \"+(a+1)+\" of \"+i.length);try{p.push(await q(i[a].w,i[a].ride,t.cycling_ftp||t.cycling_workout_ftp))}catch{}}A=p.length?await W(JSON.stringify(p)):\"-\";try{localStorage.setItem(z,JSON.stringify(p.map(a=>a.w).concat(v).slice(0,20)))}catch{}}y((s?\"Found \"+(d.length-1)+\" cycling classes.\":d.length-1+\" recent cycling classes.\")+(h?\" (Skipped \"+h+\" workout\"+(h===1?\"\":\"s\")+\" Peloton couldn't read.)\":\"\")+\" Opening RPZ Challenges\\u2026\");try{m>o&&localStorage.setItem(r,String(m))}catch{}const I=Math.round(Number(t.customized_max_heart_rate)||Number(t.default_max_heart_rate)||0),Y=/^[0-9a-f]{32}$/.test(t.id||\"\")?t.id:\"\";V(Z+\"#pz=\"+S+\"&f=\"+(s?1:0)+\"&from=\"+c+\"&u=\"+encodeURIComponent(t.username||\"\")+(Y?\"&pid=\"+Y:\"\")+(A?\"&pw=\"+A:\"\")+(I>=120&&I<=230?\"&mhr=\"+I:\"\")+\"&v=\"+K)}catch(t){J(t.name===\"AbortError\"?\"Peloton didn't answer in time. Try again.\":t.message)}})()})())";   // built by tools/build-bookmarklet.sh
   (function takeHandoff() {
     const h = new URLSearchParams(location.hash.slice(1));
     if (!h.has('pz')) return;
     try { sessionStorage.setItem('rpzPz', JSON.stringify({ d: h.get('pz'), u: h.get('u') || '', f: h.get('f') !== '0', from: Number(h.get('from')) || 0,
-                                                         pw: h.has('pw') ? h.get('pw') : null, mhr: Number(h.get('mhr')) || 0, v: Number(h.get('v')) || 1 })); } catch (e) {}
+                                                         pw: h.has('pw') ? h.get('pw') : null, mhr: Number(h.get('mhr')) || 0, v: Number(h.get('v')) || 1,
+                                                         pid: /^[0-9a-f]{32}$/.test(h.get('pid') || '') ? h.get('pid') : '' })); } catch (e) {}
     history.replaceState(null, '', location.pathname + location.search);
   })();
   async function unpackHandoff(d) {
@@ -2283,14 +2302,20 @@
     try { h = JSON.parse(sessionStorage.getItem('rpzPz') || 'null'); sessionStorage.removeItem('rpzPz'); } catch (e) {}
     if (!h || !me || !me.rider) return;
     try {
+      // A verified rider is checked by Peloton id (so a renamed Peloton account still syncs); anyone else by name.
       const want = String(me.rider.pelotonUsername || '').toLowerCase();
-      if (h.u && want && h.u.toLowerCase() !== want)
-        throw new Error('Those rides are from Peloton account ' + h.u + ', but you\'re signed in here as ' + me.rider.pelotonUsername + '. Nothing was synced.');
+      if (me.rider.pelotonUserId && h.pid ? h.pid !== me.rider.pelotonUserId : (h.u && want && h.u.toLowerCase() !== want))
+        throw new Error('Those rides are from Peloton account ' + h.u + ', but you\'re signed in here as ' + me.rider.pelotonUsername + '. Nothing was synced.' +
+          (h.pid ? '' : ' If you renamed your Peloton account, update Rides Sync from Sync options and sync again.'));
+      // Rides Sync's Peloton account goes with the sync: it verifies my name, or renames me after a Peloton rename.
+      const account = h.pid && h.u ? { pelotonUserId: h.pid, pelotonUsername: h.u } : null;
+      const verifyDue = !!account && (account.pelotonUserId !== me.rider.pelotonUserId || h.u !== me.rider.pelotonUsername);
       // Saved power rides along with the rides (only kept when the setting is on).
       if (h.pw !== null && h.pw !== undefined) await savePowerHandoff(h.pw);
       takeMaxHr(h.mhr);
-      if (me.rider.powerSave && (h.v || 1) < RIDES_SYNC_VERSION)   // Saved power on, but an older bookmark (from &v=)
-        toast('Your Rides Sync bookmark is an older version' + (h.pw == null ? ', so it didn\'t save your power' : '') + '. Update it from Sync options, then sync again.');
+      if ((h.v || 1) < RIDES_SYNC_VERSION && (me.rider.powerSave || !me.rider.verified))   // an older bookmark (from &v=)
+        toast('Your Rides Sync bookmark is an older version' + (me.rider.powerSave && h.pw == null ? ', so it didn\'t save your power' : '') +
+              (me.rider.verified ? '' : ' and can\'t verify your name') + '. Update it from Sync options, then sync again.');
       // A partial list would clear the "changed" flag, or leave a gap if it doesn't reach back to my last stored ride.
       if (!h.f && (needFullSync(h.from) || $('sFull').checked || h.from > (me.rider.lastRideAt || 0))) return askFullFromPeloton();
       const text = await unpackHandoff(h.d);
@@ -2299,8 +2324,8 @@
       try { last = Math.max(last, Number(localStorage.getItem(newestKey())) || 0); } catch (e) {}
       // Nothing newer, and no challenge refreshed since my last sync (a refresh resends recent rides: one I synced
       // before its class was added only gets credit when it's matched again).
-      if (newest && newest <= last && !needFullSync(h.from) && !staleChallenges().length) return nothingNew(newest, false, true);
-      await syncFile(null, true, text, h.f ? 0 : h.from);
+      if (newest && newest <= last && !needFullSync(h.from) && !staleChallenges().length && !verifyDue) return nothingNew(newest, false, true);
+      await syncFile(null, true, text, h.f ? 0 : h.from, account);
     } catch (e) { showError(e); }
   }
   const PELOTON_FULL = 'https://members.onepeloton.com/profile/workouts#rpzfull';
@@ -2668,7 +2693,7 @@
     const list = chipRiders();
     $('bBuddies').innerHTML = list.length
       ? list.map(r => '<button type="button" class="' + (picked.has(r.username) ? 'on' : '') +
-                      '" onclick="toggleBuddy(\'' + esc(r.username).replace(/\\/g, '') + '\')">' + esc(r.username) + '</button>').join('')
+                      '" onclick="toggleBuddy(\'' + esc(r.username).replace(/\\/g, '') + '\')">' + esc(r.username) + vchk(r.verified) + '</button>').join('')
       : '<span class="muted">' + (buddies.riders.length ? 'Add friends below Settings to pick riders here.' : 'No other riders are sharing with you yet.') + '</span>';
   }
   function toggleBuddy(u) {
@@ -2682,6 +2707,7 @@
     const sel = [...picked];
     const friendsOnly = $('bFriendsOnly').checked;
     const friendSet = new Set(b.riders.filter(r => r.friend).map(r => r.username));
+    const verifiedSet = new Set(b.riders.filter(r => r.verified).map(r => r.username));
     const names = c => friendsOnly ? c.buddies.filter(u => friendSet.has(u)) : c.buddies;
     const ch = me.challenges.find(c => c.id === $('cChallenge').value) || {};
     const isProgram = ch.kind === 'Program' && b.classes.some(c => c.week);
@@ -2702,7 +2728,7 @@
            '<div class="title">' + esc(c.title) + '</div>' + zoneStrip([c]) +
            '<div class="muted">' + (c.instructor ? esc(c.instructor) + ' · ' : '') + (c.program ? 'Peloton program ride · released ' : 'Aired ') + aired + '</div>' + notesBlock(c) +
            (b.riders.length ? '<div style="margin-top:4px">' + (names(c).length
-              ? '👥 Also needs it: ' + names(c).map(esc).join(', ') +
+              ? '👥 Also needs it: ' + names(c).map(u => esc(u) + vchk(verifiedSet.has(u))).join(', ') +
                 (friendsOnly && c.buddies.length > names(c).length ? ' <span class="muted">(+' + (c.buddies.length - names(c).length) + ' others)</span>' : '')
               : '<span class="muted">' + (friendsOnly ? 'No friends need this one' + (c.buddies.length ? ' (' + c.buddies.length + ' others do)' : '') + '.'
                                                       : 'No one else sharing with you needs this one.') + '</span>') + '</div>' : '') +
@@ -2729,7 +2755,7 @@
     $('fCount').textContent = fl.length ? '(' + fl.length + ')' : '';
     if (me.rider) renderSettingsSummary();
     $('fList').innerHTML = fl.length
-      ? fl.map(f => '<button type="button" title="Remove" onclick="friendRemove(\'' + esc(f.username) + '\')">' + esc(f.username) +
+      ? fl.map(f => '<button type="button" title="Remove" onclick="friendRemove(\'' + esc(f.username) + '\')">' + esc(f.username) + vchk(f.verified) +
                     (f.sharing ? '' : ' <span class="muted">(not sharing)</span>') + ' ×</button>').join('')
       : '<span class="muted">No friends added yet.</span>';
   }
@@ -2742,8 +2768,9 @@
       try {
         const r = await api('friendSearch', { q: q });
         if ($('fQ').value.trim() !== q) return;   // a newer search is on its way
+        const ver = new Set(r.verified || []);
         $('fResults').innerHTML = r.results.length
-          ? r.results.map(u => '<div class="item row" style="justify-content:space-between"><span>' + esc(u) + '</span>' +
+          ? r.results.map(u => '<div class="item row" style="justify-content:space-between"><span>' + esc(u) + vchk(ver.has(u)) + '</span>' +
                                '<button style="font-size:14px;padding:4px 12px" onclick="friendAdd(\'' + esc(u) + '\')">Add</button></div>').join('')
           : '<p class="muted">No matches. Riders who share only with friends appear when you type their exact username.</p>';
       } catch (e) { showError(e); }
@@ -2792,7 +2819,7 @@
       const list = chipRiders();
       h += list.length
         ? '<div class="chips">' + list.map(r => '<button type="button" title="' + esc(r.username) + '" class="' + (picked.has(r.username) ? 'on' : '') +
-            '" onclick="toggleBuddy(\'' + esc(r.username).replace(/\\/g, '') + '\')">' + esc(r.username) + '</button>').join('') + '</div>'
+            '" onclick="toggleBuddy(\'' + esc(r.username).replace(/\\/g, '') + '\')">' + esc(r.username) + vchk(r.verified) + '</button>').join('') + '</div>'
         : '<span class="muted bbHint">' + (buddies.riders.length ? 'Add friends in Settings ⚙ to pick riders.' : 'No other riders are sharing with you yet.') + '</span>';
     }
     h += '<div class="bbOpts"><span class="muted bbHint">' + (buddies && picked.size ? 'Riding with ' + picked.size : 'Tap names to pick') + '</span>' +
@@ -3080,7 +3107,7 @@
       if (!cur || (fromPel && cur !== mhr)) { localStorage.setItem('rpzMaxHr', String(mhr)); localStorage.setItem('rpzMaxHrFrom', 'peloton'); }
     } catch (e) {}
   }
-  const RIDES_SYNC_VERSION = 6;   // the current bookmark's &v= (tools/peloton-sync.js VERSION); 6: true 5 s power averages
+  const RIDES_SYNC_VERSION = 7;   // the current bookmark's &v= (tools/peloton-sync.js VERSION); 6: true 5 s power averages; 7: &pid=
   async function savePowerHandoff(pw) {
     if (!me.rider.powerSave) return;
     if (!pw || pw === '-') return;
@@ -3680,6 +3707,8 @@
   function closeZoom() { const z = $('zoom'); if (z) z.remove(); }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeZoom(); });
 
+  // A blue check after a verified rider's name (Verified by sync).
+  function vchk(on) { return on ? '<span class="vchk" title="Verified by sync" aria-label="verified">✓</span>' : ''; }
   function esc(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
   startup();
 </script>
