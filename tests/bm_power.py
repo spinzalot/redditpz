@@ -74,7 +74,8 @@ with sync_playwright() as p:
     ctx.route('https://members.onepeloton.com/**', lambda r, q: r.fulfill(status=200, content_type='text/html', body='<html><body>Peloton</body></html>'))
     ctx.route('https://api.onepeloton.com/**', peloton)
     def power_on(r, q):
-        SERVER['asked'].append(parse_qs(urlparse(q.url).query).get('u', [''])[0])
+        qs = parse_qs(urlparse(q.url).query)
+        SERVER['asked'].append(qs.get('u', [''])[0]); SERVER['pid'] = qs.get('pid', [''])[0]
         r.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': 'https://members.onepeloton.com'},
                   body=json.dumps({'on': SERVER['on'], 'fresh': SERVER['fresh']} if SERVER['on'] else {'on': False}))
     ctx.route('https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on**', power_on)
@@ -90,6 +91,7 @@ with sync_playwright() as p:
     print('1 off: no power read, no &pw  OK')
 
     assert SERVER['asked'] == ['spinzalot'], SERVER['asked']
+    assert SERVER['pid'] == UID, SERVER.get('pid')   # /power-on looks the rider up by Peloton user id (v7)
     # 2. Turned on in the app (the server says yes): the newest 5 qualifying classes, aligned, with each ride's FTP
     calls.clear(); SERVER['on'] = True
     tr = pw_of(run(pg, ''))

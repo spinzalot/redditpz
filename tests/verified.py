@@ -1,4 +1,4 @@
-# Verified by sync: Rides Sync's &pid= goes with the sync, Settings shows the status, verified riders are checked by
+# Synced from Peloton (blue check): Rides Sync's &pid= goes with the sync, Settings shows the status, verified riders are checked by
 # Peloton id (a rename still syncs), and blue checks show beside verified names.
 import copy, json
 from harness import *
@@ -18,7 +18,7 @@ def sync(b, state):
     notice, status = '', 'verified'
     if b.get('pelotonUserId'):
         if not state.get('pid'):
-            state['pid'] = b['pelotonUserId']; status = 'new'; notice = 'Verified: this sync came from Peloton account ' + b['pelotonUsername'] + '.'
+            state['pid'] = b['pelotonUserId']; status = 'new'; notice = 'Synced from Peloton account ' + b['pelotonUsername'] + ': your name now shows a blue check.'
         elif b['pelotonUsername'] != state['name']:
             status = 'renamed'; notice = 'Renamed: your Peloton username is now ' + b['pelotonUsername'] + '.'
         state['name'] = b['pelotonUsername']
@@ -45,27 +45,27 @@ with sync_playwright() as p:
 
     # A. Not verified: Settings says how to verify
     pg.evaluate("showTab('Settings'); document.getElementById('setAccount').open = true")
-    assert 'Not verified yet' in pg.text_content('#setVerified') and 'Sync with Rides Sync' in pg.text_content('#setVerified')
+    assert 'No blue check yet' in pg.text_content('#setVerified') and 'Sync with Rides Sync' in pg.text_content('#setVerified')
     assert pg.locator('#setVerified .hq').count() == 1
     pg.locator('#setAccount').screenshot(path=SHOTS + '/v1-unverified.png')
-    print('A unverified: Settings › Account says "Sync with Rides Sync to verify"  OK')
+    print('A not synced from Peloton yet: Settings › Account says "Sync with Rides Sync to show this"  OK')
 
     # B. An older bookmark (no &pid): syncs by name as before, and says to update it to verify
     s = handoff(pg, '&u=spinzalot&v=6')
     assert s and 'pelotonUserId' not in s[0] and 'pelotonUsername' not in s[0], s
-    assert "can't verify your name" in pg.text_content('.toast'), pg.text_content('.toast')
+    assert "can't show your blue check" in pg.text_content('.toast'), pg.text_content('.toast')
     print('B older bookmark: synced without a Peloton id, update message  OK')
 
     # C. Rides Sync v7: the Peloton id and name go with the sync (Peloton's casing); verified, with a toast
     s = handoff(pg, '&u=SpinZalot&pid=' + PID + '&v=7')
     assert s and s[0]['pelotonUserId'] == PID and s[0]['pelotonUsername'] == 'SpinZalot', s
-    pg.wait_for_function("document.querySelector('.toast') && /Verified/.test(document.querySelector('.toast').textContent)", timeout=5000)
+    pg.wait_for_function("document.querySelector('.toast') && /Synced from Peloton account/.test(document.querySelector('.toast').textContent)", timeout=5000)
     assert pg.evaluate('me.rider.verified') is True and pg.text_content('#whoState') == 'SpinZalot'
     pg.evaluate("showTab('Settings'); document.getElementById('setAccount').open = true")
-    assert 'Verified by sync on Dec 9, 2026' in pg.text_content('#setVerified'), pg.text_content('#setVerified')
+    assert 'Synced from Peloton account SpinZalot since Dec 9, 2026' in pg.text_content('#setVerified'), pg.text_content('#setVerified')
     assert pg.locator('#setVerified .vchk').count() == 1 and pg.text_content('#sumAccount').startswith('SpinZalot ✓')
     pg.locator('#setAccount').screenshot(path=SHOTS + '/v2-verified.png')
-    print('C v7 hand-off: pid + name sent, verified toast, Settings "Verified by sync"  OK')
+    print('C v7 hand-off: pid + name sent, toast and Settings "Synced from Peloton account"  OK')
 
     # D. Verified, same Peloton id, new Peloton name: not refused, renamed
     s = handoff(pg, '&u=NewName&pid=' + PID + '&v=7')
@@ -95,6 +95,7 @@ with sync_playwright() as p:
     pg.locator('#pBuddies').screenshot(path=SHOTS + '/v4-buddies.png')
     pg.evaluate("showTab('Progress'); RIDE = %s; rideOpen = true; rideWhoOpen = true; renderRide()" % json.dumps(ride))
     assert pg.locator('#pRide .rWho .vchk').count() == 1, pg.inner_html('#pRide .rWho')
+    assert pg.get_attribute('#pRide .rWho .vchk', 'title') == 'Synced from this Peloton account'
     pg.locator('#pRide').screenshot(path=SHOTS + '/v5-ride.png')
     print('F blue checks: friends, friend search, buddies chips + class names, group-ride RSVPs  OK')
 

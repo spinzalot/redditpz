@@ -32,7 +32,8 @@
   const POWER_ON = 'https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on?u=';
   const VERSION = 7;   // sent as &v= so the app can tell an older bookmark (none: before Dec 4; 4: saved rides carry the class title;
                        // 5: &mhr=, the max heart rate Peloton uses for your zones; 6: saved power is true 5 s averages;
-                       // 7: &pid=, your Peloton user id, which verifies your name in the app)
+                       // 7: &pid=, your Peloton user id: the blue check "synced from this Peloton account", and
+                       // /power-on finds you by it)
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;z-index:2147483647;top:12px;left:12px;right:12px;margin:0 auto;max-width:440px;padding:14px 16px;' +
     'background:#fff;color:#111;font:15px/1.45 -apple-system,system-ui,sans-serif;border:2px solid #0d9488;border-radius:12px;' +
@@ -199,7 +200,9 @@
       let powerOn = false, known = false, fresh = false, sent = [];
       try {
         const c = new AbortController(); setTimeout(() => c.abort(), 5000);
-        const ans = await (await fetch(POWER_ON + encodeURIComponent(me.username || ''), { signal: c.signal })).json();
+        // The Peloton user id finds my account even after a Peloton rename (the username is for accounts not synced yet).
+        const ans = await (await fetch(POWER_ON + encodeURIComponent(me.username || '') +
+          (/^[0-9a-f]{32}$/.test(me.id || '') ? '&pid=' + me.id : ''), { signal: c.signal })).json();
         powerOn = ans.on === true; fresh = ans.fresh === true;
         known = true;
       } catch (e) {}   // can't tell: don't read power this time
