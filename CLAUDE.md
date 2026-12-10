@@ -1,8 +1,30 @@
 # Working on this repo
 
-Read **rpz-worker/CLAUDE.md** first: it is the project guide (stack, schema, API, conventions, gotchas,
-session rules). FEATURES.md, MERGE.md and PROMPTS.md live there too. This file only adds the front-end rules.
-Browser tests: `tests/` (see tests/README.md); run the ones that cover your change.
+The front end of RPZ Challenges (the beta: frozen from Dec 11, fixes only; read-only from Dec 20).
+**rpz-worker/CLAUDE.md** is the project guide, and it imports ACTIVE_WORK.md; both are normally loaded already.
+Read them only if they aren't in context (redditpz attached alone). This file adds the front-end rules.
+
+## Reading large files
+
+Never read `index.html` (~3,700 lines, ~70k tokens) or `help.html` (~13k tokens) whole: grep for the function
+name, the `id="h-…"` topic or the text, then read a line range. Where the main functions are:
+rpz-worker/docs/beta/ARCHITECTURE.md "Repo layout".
+
+## Code conventions
+
+- Plain JS, `$()` = getElementById, `esc()` for every inserted string, `api(action, body)`, `toast()`,
+  `showError()`. Mobile first (iPhone Safari). Lavender `#c4b5fd` start button, Discord blurple.
+- Changing `tools/peloton-sync.js`: follow rpz-worker/docs/beta/OPERATIONS.md "Releasing Rides Sync" (both
+  builds, a re-shared Shortcut, its link in index.html and help.html, version bump).
+
+## Browser tests
+
+Run the ones that cover your change: `python3 tests/run_all.py` (all, with a summary) or `python3 tests/<name>.py`
+(Playwright, real index.html on 127.0.0.1:8123, fake back end from `tests/dump.json`). Shared set-up is
+`tests/harness.py` (`FakeApi().on(action, fn)`, `serve()`, `app_page()`); a new script starts from the example in
+tests/README.md and is added to `run_all.py`. Every rider-facing change adds or extends a test. Cloud sessions:
+`pip install playwright==<node playwright version> --break-system-packages`, then run with
+`PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers` (no browser download). Details: tests/README.md.
 
 ## Keep Help and Privacy in step with the app
 
@@ -27,8 +49,11 @@ newest entry carries the `open` attribute (the app opens it by default and keeps
 For any rider-facing change, add a bullet under today's date in the rider's own words: what they can now do
 or what moved, not how it was built. Start a new dated entry at the top if today has none, and move `open`
 to it. Leave out changes riders can't see (back-end work, tests, debug tools, prototypes behind a URL switch).
-A fix riders would notice ("Syncing no longer…") counts. Data additions riders benefit from (a new class in a
-challenge) count too, even though they're made in the worker repo.
+A fix riders would notice ("Syncing no longer…") counts, during the freeze too. Data additions riders benefit
+from (a new class in a challenge) count too, even though they're made in the worker repo. Admin-only and test
+switches don't.
 
 Before committing, check the diff: if index.html changed and help.html didn't, say why in the commit message
 (for example "no rider-facing change" or "prototype only, behind ?look=sr").
+
+Commit as `spinzalot <spinzalot88@gmail.com>`, ending with the Co-Authored-By and Claude-Session lines.
