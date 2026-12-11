@@ -68,13 +68,18 @@ with sync_playwright() as p:
       const gone = $('maxHrHint').classList.contains('hidden') && !$('maxHrBox').classList.contains('need');
       const typed = localStorage.getItem('rpzMaxHrFrom');
       takeMaxHr(171); const keepMine = localStorage.getItem('rpzMaxHr');
-      localStorage.removeItem('rpzMaxHr'); localStorage.removeItem('rpzMaxHrFrom'); takeMaxHr(171); const filled = localStorage.getItem('rpzMaxHr') + '/' + localStorage.getItem('rpzMaxHrFrom');
+      const backspace = [];   // deleting 182 a digit at a time: 18 and 1 are never saved, the empty box clears it
+      for (const v of ['18', '1', '']) { $('powerMaxHr').value = v; drawPower(); backspace.push(localStorage.getItem('rpzMaxHr')); }
+      takeMaxHr(171); const filled = localStorage.getItem('rpzMaxHr') + '/' + localStorage.getItem('rpzMaxHrFrom');
       takeMaxHr(175); const updated = localStorage.getItem('rpzMaxHr');
       takeMaxHr(999); const ignored = localStorage.getItem('rpzMaxHr');
-      return { shown, gone, typed, keepMine, filled, updated, ignored };
+      const ftpKeys = [];   // FTP the same way: 250 saved, 2 not, empty forgets it (the ride's FTP is used next time)
+      for (const v of ['250', '2', '']) { $('powerFtp').value = v; drawPower(); ftpKeys.push(localStorage.getItem('rpzFtp')); }
+      $('powerFtp').value = '240'; drawPower();
+      return { shown, gone, typed, keepMine, backspace, filled, updated, ignored, ftpKeys };
     })()''')
-    assert r == {'shown': True, 'gone': True, 'typed': 'me', 'keepMine': '182', 'filled': '171/peloton', 'updated': '175', 'ignored': '175'}, r
-    print('Max HR: hint + red box when empty, gone once typed; Peloton fills an empty Max, never overrides a typed one  OK')
+    assert r == {'shown': True, 'gone': True, 'typed': 'me', 'keepMine': '182', 'backspace': ['182', '182', None], 'filled': '171/peloton', 'updated': '175', 'ignored': '175', 'ftpKeys': ['250', '250', None]}, r
+    print('Max HR: hint + red box when empty, gone once typed; Peloton fills an empty Max, never overrides a typed one; deleting Max or FTP saves no stray digit and clears it  OK')
     print('D Graph ⚡: saved Peloton ride drawn, FTP 240 from Peloton, pink trace on canvas (%d px)  OK' % inked)
     pg.evaluate('closePower()')
 

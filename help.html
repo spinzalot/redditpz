@@ -26,6 +26,7 @@
 <details id="h-new" data-k="new, changes, updates, release notes, latest, changelog"><summary>What's new</summary><div class="hb">
 <details class="wn" name="whatsnew" open><summary>Fri, Dec 11</summary><ul>
   <li>Strava is open to everyone: Strava approved the app for more riders, so <b>Connect with Strava</b> in Settings › Graphs is no longer grayed out. Connect it to graph any ride you've posted there.</li>
+  <li>Graphs: deleting your <b>Max</b> or <b>FTP</b> no longer leaves a stray number behind (deleting 182 used to save 1). An empty Max box now goes back to Peloton's max heart rate on your next Rides Sync.</li>
 </ul></details>
 <details class="wn" name="whatsnew"><summary>Thu, Dec 10</summary><ul>
   <li>The blue check <span style="display:inline-flex;align-items:center;justify-content:center;width:1.05em;height:1.05em;border-radius:50%;background:#1d9bf0;color:#fff;font-size:.72em;font-weight:700">✓</span> now says what it means: <b>Synced from this Peloton account</b>. Settings ⚙ › Account shows yours.</li>
@@ -303,8 +304,8 @@
   </ul>
   <p>The app uses a saved ride first, then Strava. With neither, <b>Graph</b> copies the class's graph without your power.</p>
   <ul>
-    <li><b>⚡ Pwr</b> draws your ride over the class's target zones. Set your <b>FTP</b> so the zones line up with you.</li>
-    <li><b>❤️ HR</b> and <b>🌀 RPM</b> (cadence) add strips under the graph on the same timeline. Your <b>Max</b> heart rate shades Peloton's five heart-rate zones (65 / 75 / 85 / 95% of max): Rides Sync fills it in with the max Peloton uses for your zones (yours if you set one in Peloton, otherwise Peloton's estimate from your birthday), or type your own, which always wins. With no Max, the box turns red and the zones aren't shaded. Kept on your device only. Each switch is remembered on your device; a switch is grayed out if that ride has no such data.</li>
+    <li><b>⚡ Pwr</b> draws your ride over the class's target zones. Set your <b>FTP</b> so the zones line up with you; empty the box and the next graph you open uses the FTP Peloton had for that ride.</li>
+    <li><b>❤️ HR</b> and <b>🌀 RPM</b> (cadence) add strips under the graph on the same timeline. Your <b>Max</b> heart rate shades Peloton's five heart-rate zones (65 / 75 / 85 / 95% of max): Rides Sync fills it in with the max Peloton uses for your zones (yours if you set one in Peloton, otherwise Peloton's estimate from your birthday), or type your own, which always wins. Empty the box to drop yours: your next Rides Sync fills in Peloton's again. With no Max, the box turns red and the zones aren't shaded. Kept on your device only. Each switch is remembered on your device; a switch is grayed out if that ride has no such data.</li>
     <li><b>〰️ Smooth</b> (on until you turn it off) evens out second-to-second jitter in the traces while keeping your zone changes sharp. Turn it off to see every second as recorded. Time in zone, TSS and the other numbers always use your recorded data.</li>
     <li><b>↕ Tall</b> makes the ❤️ HR and 🌀 RPM strips twice as tall, for more detail. Your choice is remembered on this device.</li>
     <li><b>🔒 Private</b> (on until you turn it off) hides your power and heart-rate numbers: the watts on the zone lines, your power, NP and output, and your average HR. Your traces, TSS, time in each zone and cadence still show, so you can share how you rode without giving away your FTP. Turn it off to show every number. What you see is what Copy and Share send.</li>

@@ -3496,12 +3496,24 @@
     }
     g.restore();
   }
+  // The FTP and Max boxes save as you type, but only a whole value in range: deleting 185 a digit at a time used to
+  // save 18 and then 1. Emptying the box forgets the typed value, so the ride's FTP, or Peloton's Max at the next
+  // Rides Sync, comes back. Returns the value to draw with (0 while it's out of range).
+  function keepTyped(id, key, lo, hi, fromKey) {
+    const box = $(id); if (!box) return 0;
+    const raw = String(box.value).trim(), v = Number(raw);
+    const ok = raw !== '' && v >= lo && v <= hi;
+    try {
+      if (raw === '') { localStorage.removeItem(key); if (fromKey) localStorage.removeItem(fromKey); }
+      else if (ok && String(v) !== localStorage.getItem(key)) { localStorage.setItem(key, String(v)); if (fromKey) localStorage.setItem(fromKey, 'me'); }
+    } catch (e) {}
+    return ok ? v : 0;
+  }
   function closePower() { powerClass = null; const b = $('powerBox'); if (b) b.remove(); }
   function drawPower() {
     hrHint();
     const cv = $('powerCanvas'); if (!cv || !powerImg || !powerImg.complete) return;
-    const ftp = Number($('powerFtp').value);
-    try { if (ftp) localStorage.setItem('rpzFtp', String(ftp)); } catch (e) {}
+    const ftp = keepTyped('powerFtp', 'rpzFtp', 50, 600);
     const W = powerImg.naturalWidth, H = powerImg.naturalHeight;
     const strips = powerData && !powerFailed ? [showHr && !traceMissing.hr && 'hr', showCad && !traceMissing.cad && 'cad'].filter(Boolean) : [];
     // With strips: Sourdough's graph is cut just under its time labels, the strips follow, and the numbers
@@ -3570,8 +3582,7 @@
     const secs = powerClass.len * 60, sx = W / GRAPH.w, sy = H / GRAPH.h;
     const x0 = GRAPH.left * sx, x1 = GRAPH.right * sx;
     const font = (weight, px) => weight + ' ' + Math.round(px * sy) + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
-    const maxHr = Number(($('powerMaxHr') || {}).value) || 0;
-    try { if (maxHr && String(maxHr) !== localStorage.getItem('rpzMaxHr')) { localStorage.setItem('rpzMaxHr', String(maxHr)); localStorage.setItem('rpzMaxHrFrom', 'me'); } } catch (e) {}
+    const maxHr = keepTyped('powerMaxHr', 'rpzMaxHr', 120, 230, 'rpzMaxHrFrom');
     strips.forEach((k, i) => {
       const top = top0 + i * stripH, pad = Math.round(stripH * 0.12), yT = top + pad, yB = top + stripH - pad;
       const raw = (k === 'hr' ? powerData.heartrate : powerData.cadences).slice(0, secs);
