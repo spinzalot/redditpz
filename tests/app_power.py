@@ -1,5 +1,5 @@
 # Graphs settings, saved power, hand-off, Max HR, full-sync rules.
-import json
+import json, re
 from harness import *
 
 api = FakeApi(); state = api.state
@@ -18,9 +18,12 @@ with sync_playwright() as p:
     pg.locator('#sGraphs').screenshot(path=SHOTS + '/1-off.png')
     st = pg.evaluate("({ c: !!(me.rider.strava && me.rider.strava.connected), a: !!me.admin })")
     print('  Graphs line:', pg.text_content('#sumGraphs'), '| strava', st)
-    pg.evaluate("me.admin = false; me.rider.strava = {}; renderStrava(); updateSetSummaries()")
-    assert 'Pending' not in pg.text_content('#sStravaBody') and pg.locator('#sStravaBody .stravaBtn').is_enabled()
-    assert pg.text_content('#sumGraphs').endswith('Strava off'), pg.text_content('#sumGraphs')
+    for adm in ('false', 'true'):   # every rider, admin or not: a working Connect button and no limit or number
+        pg.evaluate("me.admin = %s; me.rider.strava = {}; renderStrava(); updateSetSummaries()" % adm)
+        body = pg.text_content('#sStravaBody')
+        assert not re.search(r'pending|expansion|limit|\b10\b|999', body, re.I), body
+        assert pg.locator('#sStravaBody .stravaBtn').is_enabled()
+        assert pg.text_content('#sumGraphs').endswith('Strava off'), pg.text_content('#sumGraphs')
     pg.locator('#sGraphs').screenshot(path=SHOTS + '/0-graphs-strava-open.png')
     print('A off by default: Graph copies, one Graphs section, Connect Strava open to every rider  OK')
 
