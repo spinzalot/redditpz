@@ -15,6 +15,7 @@ real rider data). Screenshots go to `tests/shots/` (ignored by git).
     python3 tests/manual_library.py   # hand checks on a library Challenge's class list (circle, long-press, celebrations)
     python3 tests/progress_cards.py   # Settings › Progress page: hide/show the Saturday ride card and Recent rides button
     python3 tests/verified.py         # Verified by sync: &pid= sent with the sync, rename, refusals, blue checks, Settings status
+    python3 tests/help_sync.py        # Help › Syncing your rides: Sync panel links, collapsed parts, search
 
 Each ends with "OK" lines or an assertion error. Add a script (or a section) for every rider-facing change.
 
