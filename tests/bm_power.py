@@ -4,8 +4,15 @@ from urllib.parse import urlparse, parse_qs
 import os
 from harness import ROOT, launch, unpack, sync_playwright
 
-src = open(os.path.join(ROOT, 'index.html')).read()
-bm = json.loads(re.search(r'^  const PELOTON_BOOKMARKLET = (".*");   // built by', src, re.M).group(1))
+# RPZ_BM_TARGET=sourdough (tests/bm_power_sourdough.py) runs the same checks on the sourdoughrides build
+# (tools/rides-sync-bookmark-sourdough.txt, built by `tools/build-bookmarklet.sh sourdough`).
+if os.environ.get('RPZ_BM_TARGET') == 'sourdough':
+    bm = open(os.path.join(ROOT, 'tools', 'rides-sync-bookmark-sourdough.txt')).read()
+    APP_URL, POWER_ON = 'https://sourdoughrides.com/programs', 'https://sourdoughrides.com/rpz/api/power-on**'
+else:
+    src = open(os.path.join(ROOT, 'index.html')).read()
+    bm = json.loads(re.search(r'^  const PELOTON_BOOKMARKLET = (".*");   // built by', src, re.M).group(1))
+    APP_URL, POWER_ON = 'https://spinzalot.github.io/redditpz/', 'https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on**'
 code = bm[len('javascript:void('):-1]
 assert '%' not in code and '\n' not in code
 
@@ -55,7 +62,7 @@ def run(pg, hash_):
     pg.goto('https://members.onepeloton.com/profile/workouts' + hash_)
     try: pg.evaluate(code)
     except Exception: pass
-    pg.wait_for_url('https://spinzalot.github.io/**', timeout=15000)
+    pg.wait_for_url(APP_URL + '**', timeout=15000)
     return pg.url
 
 def sent_list(pg):
@@ -78,14 +85,15 @@ with sync_playwright() as p:
         SERVER['asked'].append(qs.get('u', [''])[0]); SERVER['pid'] = qs.get('pid', [''])[0]
         r.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': 'https://members.onepeloton.com'},
                   body=json.dumps({'on': SERVER['on'], 'fresh': SERVER['fresh']} if SERVER['on'] else {'on': False}))
-    ctx.route('https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on**', power_on)
-    ctx.route('https://spinzalot.github.io/**', lambda r, q: r.fulfill(status=200, content_type='text/html', body='<html>app</html>'))
+    ctx.route(POWER_ON, power_on)
+    ctx.route(APP_URL + '**', lambda r, q: r.fulfill(status=200, content_type='text/html', body='<html>app</html>'))
     pg = ctx.new_page()
     pg.goto('https://members.onepeloton.com/')
     pg.evaluate("localStorage.setItem('auth', JSON.stringify({body:{access_token:'TOKEN'}, expiresAt: Date.now()/1000+3600}))")
 
     # 1. Not turned on: a plain sync, no power read, no &pw
     url = run(pg, '')
+    assert url.startswith(APP_URL + '#pz='), url   # the app's handoff page
     assert url and 'pz=' in url and '&v=7' in url and '&mhr=176' in url and '&pid=' + UID in url, url   # v7: Peloton user id
     assert pw_of(url) is None and not any('performance_graph' in c for c in calls), 'read power while off'
     print('1 off: no power read, no &pw  OK')
@@ -138,14 +146,14 @@ with sync_playwright() as p:
 
     # 7. Server unreachable: sync still works, no power read, sent list kept
     calls.clear()
-    ctx.unroute('https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on**')
-    ctx.route('https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on**', lambda r, q: r.abort())
+    ctx.unroute(POWER_ON)
+    ctx.route(POWER_ON, lambda r, q: r.abort())
     url = run(pg, '')
     assert 'pz=' in url and pw_of(url) is None and sent_list(pg) is not None
     print('7 server down: rides still sync, no power, sent list kept  OK')
     # 8. Peloton answers 500 twice, then works: the sync still goes through
-    ctx.unroute('https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on**')
-    ctx.route('https://rpz-worker.spinzalot88.workers.dev/rpz/api/power-on**', power_on)
+    ctx.unroute(POWER_ON)
+    ctx.route(POWER_ON, power_on)
     FAIL['n'] = 2
     url = run(pg, '')
     assert 'pz=' in url and FAIL['n'] == 0
@@ -170,7 +178,7 @@ with sync_playwright() as p:
     pg.goto('https://members.onepeloton.com/profile/workouts#rpzfull')
     try: pg.evaluate(code)
     except Exception: pass
-    pg.wait_for_url('https://spinzalot.github.io/**', timeout=60000)
+    pg.wait_for_url(APP_URL + '**', timeout=60000)
     csv = unpack(parse_qs(urlparse(pg.url).fragment)['pz'][0])
     rows = csv.count('\n')   # data rows (header + rows joined by newlines)
     assert rows == 2499, rows

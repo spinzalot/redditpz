@@ -2,11 +2,22 @@
 # Minifies tools/peloton-sync.js into the PELOTON_BOOKMARKLET line of index.html (npx esbuild).
 # Fails if the result holds a percent sign (Safari decodes it in a javascript: bookmark) or a line
 # break (browsers drop line breaks from bookmark addresses).
+# `build-bookmarklet.sh sourdough` writes tools/rides-sync-bookmark-sourdough.txt instead (index.html untouched):
+# the same code pointed at sourdoughrides.com (tools/sourdough-source.sh), one `javascript:` line to copy.
 set -e
 cd "$(dirname "$0")/.."
-code=$(npx --yes esbuild tools/peloton-sync.js --minify --charset=ascii --log-level=warning)
+if [ "$1" = sourdough ]; then
+  code=$(sh tools/sourdough-source.sh | npx --yes esbuild --loader=js --minify --charset=ascii --log-level=warning)
+else
+  code=$(npx --yes esbuild tools/peloton-sync.js --minify --charset=ascii --log-level=warning)
+fi
 case "$code" in *%*) echo "bookmarklet contains a percent sign" >&2; exit 1;; esac
 if [ "$(printf '%s' "$code" | wc -l)" -ne 0 ]; then echo "bookmarklet contains a line break" >&2; exit 1; fi
+if [ "$1" = sourdough ]; then
+  printf 'javascript:void(%s)' "${code%;}" > tools/rides-sync-bookmark-sourdough.txt
+  echo "sourdoughrides bookmarklet: $(wc -c < tools/rides-sync-bookmark-sourdough.txt) chars"
+  exit 0
+fi
 python3 - "$code" <<'PY'
 import sys, re, json
 code = sys.argv[1]
