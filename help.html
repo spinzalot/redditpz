@@ -463,5 +463,18 @@
   }
   openFromHash(); window.addEventListener('hashchange', openFromHash);
 </script>
+<script>
+  // After the move (Dec 20) the beta is read-only: the same "moved" banner as the app (index.html), from the Worker's /status.
+  fetch('https://rpz-worker.spinzalot88.workers.dev/rpz/api/status').then(r => r.json()).then(j => {
+    if (j.readOnly !== true) return;
+    const d = document.createElement('div');
+    d.id = 'movedBanner'; d.setAttribute('role', 'status');
+    d.style.cssText = 'padding:12px 16px;background:#fef3c7;border-bottom:1px solid #f59e0b;font-size:15px;line-height:1.45;text-align:center';
+    d.innerHTML = '<b>RPZ Challenges has moved to sourdoughrides.com.</b> Sign in there with the same Google or Discord: ' +
+      'your progress came with you, nothing else to do. ' +
+      '<a href="https://sourdoughrides.com/" style="color:#b45309;font-weight:700;white-space:nowrap">Open sourdoughrides.com ›</a>';
+    document.body.prepend(d);
+  }).catch(() => {});
+</script>
 </body>
 </html>

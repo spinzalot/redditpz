@@ -121,6 +121,9 @@
     /* ===== sourdoughrides look (?look=sr): Sean's colors and links, one slim bar ===== */
     body:not(.sr) .srOnly, .srMenu { display:none !important; }
     body.sr .srMenu:not(.hidden) { display:block !important; }
+    #movedBanner { margin:0; padding:12px 16px; background:#fef3c7; color:#1d1d1f; border-bottom:1px solid #f59e0b;
+                   font-size:15px; line-height:1.45; text-align:center; }
+    #movedBanner a { color:#b45309; font-weight:700; white-space:nowrap; }
     body.sr { --accent:#0d9488; --bg:#f5f5f5; --ink:#333; background:var(--bg); color:var(--ink); }
     body.sr main a:not(.btn) { color:#0d9488; }
     body.sr header { flex-wrap:nowrap; gap:8px; padding:6px 10px; min-height:48px; box-sizing:border-box; transition:transform .2s ease; }
@@ -745,6 +748,20 @@
     } catch (e) { return want === 'gas' ? 'gas' : 'cf'; }
   })();
   const API_URL = BACKENDS[BACKEND];
+  // After the move to sourdoughrides.com (Dec 20) the Worker is read-only (RPZ_READONLY): it says so on /status, and
+  // the page shows the "moved" banner and doesn't sync Rides Sync hand-offs. Flipping the Worker's var is the only step.
+  const READ_ONLY = BACKEND === 'cf'
+    ? fetch(API_URL + '/status').then(r => r.json()).then(j => j.readOnly === true).catch(() => false)
+    : Promise.resolve(false);
+  READ_ONLY.then(on => {
+    if (!on || document.getElementById('movedBanner')) return;
+    const d = document.createElement('div');
+    d.id = 'movedBanner'; d.setAttribute('role', 'status');
+    d.innerHTML = '<b>RPZ Challenges has moved to sourdoughrides.com.</b> Sign in there with the same Google or Discord: ' +
+      'your progress came with you, nothing else to do. ' +
+      '<a href="https://sourdoughrides.com/">Open sourdoughrides.com ›</a>';
+    document.body.prepend(d);
+  });
   if (BACKEND === 'gas') addEventListener('DOMContentLoaded', () => {   // so it's obvious when you're on the old one
     const tag = document.createElement('div');
     tag.textContent = 'Apps Script';
@@ -2314,6 +2331,8 @@
     let h = null;
     try { h = JSON.parse(sessionStorage.getItem('rpzPz') || 'null'); sessionStorage.removeItem('rpzPz'); } catch (e) {}
     if (!h || !me || !me.rider) return;
+    if (await READ_ONLY) return showError(new Error('Nothing was synced: this site is read-only now. RPZ Challenges has moved to ' +
+      'sourdoughrides.com. Sign in there with the same Google or Discord and sync there.'));
     try {
       // A rider synced from Peloton (blue check) is checked by Peloton id, so a renamed Peloton account still syncs; anyone else by name.
       const want = String(me.rider.pelotonUsername || '').toLowerCase();

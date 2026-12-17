@@ -80,7 +80,7 @@ def group_ride(b, state):
 class FakeApi:
     """The worker's POST /rpz/api. state: on/saved (Saved power), calls (every body sent), plus anything a test adds."""
     def __init__(self):
-        self.state = {'on': False, 'saved': False, 'calls': []}
+        self.state = {'on': False, 'saved': False, 'calls': [], 'readOnly': False}
         self.calls = self.state['calls']
         self.handlers = {
             'boot': lambda b, s: dict(D['on' if s['saved'] else 'off'], me=me_now(s)),
@@ -96,6 +96,11 @@ class FakeApi:
     def on(self, action, fn):
         self.handlers[action] = fn
         return self
+
+    def status(self, route, req):
+        """GET /rpz/api/status: whether the beta is read-only (state['readOnly'])."""
+        route.fulfill(status=200, headers={'Access-Control-Allow-Origin': '*', 'content-type': 'application/json'},
+                      body=json.dumps({'readOnly': self.state['readOnly']}))
 
     def __call__(self, route, req):
         if req.method == 'OPTIONS':
@@ -124,7 +129,7 @@ def app_page(p, api, query='', dialog=None):
     Google sign-in is blanked, sourdoughrides.com answers 404, dialogs are accepted unless dialog=fn(d).
     Returns (browser, page, errs): errs collects uncaught page errors."""
     b = launch(p); ctx = b.new_context(viewport={'width': 1280, 'height': 900})
-    ctx.route(API, api); ctx.route('https://accounts.google.com/**', lambda r, q: r.fulfill(status=200, body=''))
+    ctx.route(API, api); ctx.route(API + '/status', api.status); ctx.route('https://accounts.google.com/**', lambda r, q: r.fulfill(status=200, body=''))
     ctx.route('https://**sourdoughrides.com/**', lambda r, q: r.fulfill(status=404, body=''))
     ctx.add_init_script("localStorage.setItem('rpzToken', '%s'); localStorage.setItem('rpzPrefs', JSON.stringify({challenge:'P29'}));" % TOKEN)
     pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
