@@ -6,8 +6,10 @@ from harness import ROOT, launch, unpack, sync_playwright
 
 # RPZ_BM_TARGET=sourdough (tests/bm_power_sourdough.py) runs the same checks on the sourdoughrides build
 # (tools/rides-sync-bookmark-sourdough.txt, built by `tools/build-bookmarklet.sh sourdough`).
-if os.environ.get('RPZ_BM_TARGET') == 'sourdough':
-    bm = open(os.path.join(ROOT, 'tools', 'rides-sync-bookmark-sourdough.txt')).read()
+# RPZ_BM_TARGET=lite (tests/bm_power_lite.py): the Android build (tools/rides-sync-bookmark-lite.txt, `... lite`).
+TARGET = os.environ.get('RPZ_BM_TARGET')
+if TARGET in ('sourdough', 'lite'):
+    bm = open(os.path.join(ROOT, 'tools', 'rides-sync-bookmark-%s.txt' % TARGET)).read()
     APP_URL, POWER_ON = 'https://sourdoughrides.com/programs', 'https://sourdoughrides.com/rpz/api/power-on**'
 else:
     src = open(os.path.join(ROOT, 'index.html')).read()
