@@ -11,6 +11,10 @@
 (() => {
   const SITE = 'https://sourdoughrides.com';   // the build swaps this for staging in the staging copy
   const LAG = 2;   // seconds: the lookup and the timer page loading
+  // As an Apple Shortcut ("Run JavaScript on Webpage"), Shortcuts stops the script within seconds unless it calls
+  // completion(): call it at once, then keep working in the page like the bookmark (as Rides Sync does).
+  const SC = typeof completion === 'function';
+  if (SC) completion();
   // A full-screen overlay with one big centered card. No percent signs here (see above), so the card is
   // centered with flexbox and rounded with pixel radii.
   const old = document.getElementById('rpzTimerSync'); if (old) old.remove();
@@ -53,7 +57,7 @@
   addEventListener('pageshow', e => { if (e.persisted) wrap.remove(); }, { once: true });
   const fail = msg => show('\u{1F6B2}', 'Hmm, not yet', msg + ' (Tap to close.)', true);
   if (!/(^|\.)onepeloton\.com$/.test(location.hostname)) {
-    fail('Open members.onepeloton.com during your class, then tap this bookmark there.');
+    fail('Open members.onepeloton.com during your class, then run this ' + (SC ? 'shortcut' : 'bookmark') + ' there.');
     return;
   }
   // Peloton keeps its sign-in token in this page's storage, sometimes more than one (an old one can linger next to
