@@ -1,5 +1,6 @@
 """The read-only beta after the move (Dec 20): the Worker's /status says readOnly, the page shows the "moved" banner
-on every view and doesn't sync a Rides Sync hand-off. Off (today): no banner, the hand-off syncs as before."""
+on every view and doesn't sync a Rides Sync hand-off. A Rides Sync hand-off goes on to
+sourdoughrides.com/programs with the same #pz=. Off (today): no banner, the hand-off syncs as before."""
 from harness import *
 
 CSV = '"Workout Timestamp","Instructor Name","Length (minutes)","Fitness Discipline","Title","Class Timestamp"\n' + \
@@ -34,18 +35,26 @@ with sync_playwright() as p:
     pg.screenshot(path=SHOTS + '/readonly-desktop.png')
     print('B on: banner above the header, link to sourdoughrides.com, progress still shown  OK')
 
-    # C. On, with a Rides Sync hand-off: nothing synced, the rider is told where to sync
-    n0 = len(api.calls)
-    pg.goto('about:blank'); pg.goto(URL + HANDOFF)
-    pg.wait_for_function('typeof me !== "undefined" && me && me.rider', timeout=15000); pg.wait_for_timeout(1200)
-    acts = [c['action'] for c in api.calls[n0:]]
-    assert 'sync' not in acts and 'savePower' not in acts, acts
-    msg = pg.text_content('#msg')
-    assert msg.startswith('Nothing was synced: this site is read-only now.') and 'sourdoughrides.com' in msg, msg
-    assert pg.locator('#movedBanner').count() == 1
-    assert not [e for e in errs if 'google is not defined' not in e and 'localStorage' not in e], errs   # about:blank: the init script
+    # C. On, with a Rides Sync hand-off (an old v7 bookmark or Shortcut): it goes on, whole, to sourdoughrides.com's
+    #    /programs (which takes the same #pz=); nothing is synced here. Signed in, then signed out.
+    def forwarded(pg, who):
+        pg.context.route('https://**sourdoughrides.com/**',   # the last route added wins: a page to land on
+                         lambda r, q: r.fulfill(status=200, body='<html></html>', headers={'content-type': 'text/html'}))
+        n0 = len(api.calls)
+        pg.goto('about:blank'); pg.goto(URL + HANDOFF)
+        pg.wait_for_url('https://sourdoughrides.com/**', timeout=10000)
+        assert pg.url == 'https://sourdoughrides.com/programs' + HANDOFF, pg.url
+        acts = [c['action'] for c in api.calls[n0:]]
+        assert 'sync' not in acts and 'savePower' not in acts, acts
+        print('C on, ' + who + ': the hand-off goes on to sourdoughrides.com/programs whole, nothing synced  OK')
+    forwarded(pg, 'signed in')
     b.close()
-    print('C on: a hand-off is not synced, the message points to sourdoughrides.com  OK')
+    br = launch(p); ctx = br.new_context(viewport={'width': 390, 'height': 800})
+    ctx.route(API, api); ctx.route(API + '/status', api.status)
+    ctx.route('https://accounts.google.com/**', lambda r, q: r.fulfill(status=200, body=''))
+    ctx.route('https://**sourdoughrides.com/**', lambda r, q: r.fulfill(status=404, body=''))
+    forwarded(ctx.new_page(), 'signed out')
+    br.close()
 
     # D. On, phone, signed out: the banner shows on the sign-in screen too
     br = launch(p); ctx = br.new_context(**p.devices['iPhone 13'])
