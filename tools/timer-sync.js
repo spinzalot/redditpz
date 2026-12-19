@@ -5,6 +5,7 @@
 // "Seconds" is your pedaling time from Peloton's performance graph (seconds_since_pedaling_start), which
 // matched the bike's elapsed time within a second in testing, pauses included. LAG adds the seconds that pass
 // between reading it and the timer page starting (about 2 on an iPhone, measured on staging, Dec 3).
+// Dec 19: Jim's ride with the Shortcut on sourdoughrides.com, a few minutes in and after a 30 s pause: to the second.
 //
 // No percent signs and no line breaks inside strings: Safari decodes % in a javascript: bookmark, and
 // bookmarks drop line breaks.
@@ -95,7 +96,8 @@
       const w = list.data && list.data[0];
       const ride = (w && (w.ride || (w.peloton && w.peloton.ride))) || {};
       if (!w || w.status !== 'IN_PROGRESS') throw new Error('No class in progress. Start your class, then tap this again.');
-      if (!ride.id || !/^[0-9a-f]{32}$/.test(ride.id)) throw new Error('This workout isn\'t a class (Just Ride or a scenic ride?), so there is no timer for it.');
+      // Just Ride's class id is all zeros.
+      if (!/^[0-9a-f]{32}$/.test(ride.id || '') || /^0+$/.test(ride.id)) throw new Error('This workout isn\'t a class (Just Ride or a scenic ride?), so there is no timer for it.');
       progress(ride.title || 'Your class', '');
       const g = await api('/api/workout/' + w.id + '/performance_graph?every_n=1');
       const ped = g.seconds_since_pedaling_start || [];
@@ -106,7 +108,8 @@
       progress(ride.title || 'Your class', mmss(at));
       location.href = SITE + '/ride/' + ride.id + '/timer#at=' + at;
     } catch (e) {
-      fail(e.name === 'AbortError' ? 'Peloton didn\'t answer in time. Try again.' : e.message);
+      fail(e.name === 'AbortError' ? 'Peloton didn\'t answer in time. Try again.' :
+        e.name === 'SyntaxError' ? 'Peloton sent an answer Timer Sync couldn\'t read. Try again.' : e.message);
     }
   })();
 })();
