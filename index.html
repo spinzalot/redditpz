@@ -775,16 +775,19 @@
   });
   // Before the move: a splash announcing it, shown until the rider closes it. Change MOVE_NOTICE_V when the text
   // changes (e.g. the cutover time is set) so everyone sees it again. Not shown once the Worker is read-only.
-  const MOVE_NOTICE_V = 'dec20-tbd';
+  const MOVE_NOTICE_V = 'dec20-2pm-et';
+  const MOVE_AT = new Date('2026-12-20T19:00:00Z');   // Sun Dec 20, 2 PM Eastern; shown in the rider's own time zone
   READ_ONLY.then(on => {
     try { if (on || localStorage.getItem('rpzMoveNotice') === MOVE_NOTICE_V) return; } catch (e) {}
     if (document.getElementById('moveSplash')) return;
+    let at = '2:00 PM Eastern';
+    try { at = MOVE_AT.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' }) + ' your time'; } catch (e) {}
     const d = document.createElement('div');
     d.id = 'moveSplash';
     d.innerHTML = '<div class="card" role="dialog" aria-modal="true" aria-labelledby="moveSplashT">' +
       '<button class="x" aria-label="Close">×</button>' +
       '<h2 id="moveSplashT">We\'re moving to sourdoughrides.com on Sunday, Dec 20!</h2>' +
-      '<ul><li>The exact time is still TBD: we\'ll announce it here tomorrow.</li>' +
+      '<ul><li>We move at <b>' + at + '</b>. From then this site is read-only.</li>' +
       '<li>All your settings and data are moved for you, within about an hour of the cutover.</li>' +
       '<li>On the new site, sign in with your <b>Discord</b> or <b>Google</b> button and off you go.</li>' +
       '<li>The only thing to update: your iPhone Shortcut or Android bookmark for syncing, if you use one.</li></ul>' +

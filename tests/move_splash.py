@@ -12,7 +12,7 @@ with sync_playwright() as p:
     sp = pg.locator('#moveSplash')
     assert sp.count() == 1 and sp.is_visible()
     t = sp.text_content()
-    assert "moving to sourdoughrides.com on Sunday, Dec 20" in t and 'TBD' in t and 'Discord' in t and 'Something wrong?' in t, t
+    assert "moving to sourdoughrides.com on Sunday, Dec 20" in t and 'We move at 7:00 PM your time.' in t   # UTC browser and 'Discord' in t and 'Something wrong?' in t, t
     assert pg.evaluate('document.activeElement && document.activeElement.className') == 'ok'
     pg.screenshot(path=SHOTS + '/move-splash-desktop.png')
     pg.click('#moveSplash .ok')
@@ -29,10 +29,11 @@ with sync_playwright() as p:
 
     # B. Phone, signed out: shown on the sign-in screen, fits, × closes it
     api = FakeApi()
-    br = launch(p); ctx = br.new_context(**p.devices['iPhone 13'])
+    br = launch(p); ctx = br.new_context(**p.devices['iPhone 13'], timezone_id='America/Los_Angeles')
     ctx.route(API, api); ctx.route(API + '/status', api.status)
     ctx.route('https://accounts.google.com/**', lambda r, q: r.fulfill(status=200, body=''))
     pg = ctx.new_page(); pg.goto(URL); pg.wait_for_selector('#moveSplash', timeout=10000)
+    assert 'We move at 11:00 AM your time.' in pg.text_content('#moveSplash'), 'Pacific time'
     box = pg.locator('#moveSplash .card').bounding_box()
     assert box['x'] >= 0 and box['x'] + box['width'] <= pg.evaluate('innerWidth'), box
     assert pg.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'no sideways scroll'
@@ -40,6 +41,17 @@ with sync_playwright() as p:
     pg.click('#moveSplash .x'); assert pg.locator('#moveSplash').count() == 0
     br.close()
     print('B phone, signed out: shown, fits, × closes it  OK')
+
+    # B2. Germany and Eastern: the time in the rider's own zone
+    for tz, want in [('Europe/Berlin', '8:00 PM'), ('America/New_York', '2:00 PM'), ('America/Chicago', '1:00 PM'), ('America/Denver', '12:00 PM')]:
+        br = launch(p); ctx = br.new_context(viewport={'width': 390, 'height': 800}, timezone_id=tz)
+        ctx.route(API, api); ctx.route(API + '/status', api.status)
+        ctx.route('https://accounts.google.com/**', lambda r, q: r.fulfill(status=200, body=''))
+        pg = ctx.new_page(); pg.goto(URL); pg.wait_for_selector('#moveSplash', timeout=10000)
+        assert 'We move at %s your time.' % want in pg.text_content('#moveSplash'), (tz, pg.text_content('#moveSplash'))
+        if tz == 'Europe/Berlin': pg.screenshot(path=SHOTS + '/move-splash-germany.png')
+        br.close()
+    print('B2 Germany, Eastern, Central, Mountain: each sees its own time  OK')
 
     # C. Read-only (after the move): no splash, the "moved" banner instead
     api = FakeApi(); api.state['readOnly'] = True
