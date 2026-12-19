@@ -12,7 +12,7 @@ with sync_playwright() as p:
     sp = pg.locator('#moveSplash')
     assert sp.count() == 1 and sp.is_visible()
     t = sp.text_content()
-    assert "moving to sourdoughrides.com on Sunday, Dec 20" in t and 'TBD' in t and 'Discord' in t and 'Something wrong?' in t, t
+    assert "moving to sourdoughrides.com on Sunday, Dec 20" in t and '2pm Central' in t and 'Discord' in t and 'Something wrong?' in t, t
     assert pg.evaluate('document.activeElement && document.activeElement.className') == 'ok'
     pg.screenshot(path=SHOTS + '/move-splash-desktop.png')
     pg.click('#moveSplash .ok')

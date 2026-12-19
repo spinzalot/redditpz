@@ -775,7 +775,7 @@
   });
   // Before the move: a splash announcing it, shown until the rider closes it. Change MOVE_NOTICE_V when the text
   // changes (e.g. the cutover time is set) so everyone sees it again. Not shown once the Worker is read-only.
-  const MOVE_NOTICE_V = 'dec20-tbd';
+  const MOVE_NOTICE_V = 'dec20-2pm';
   READ_ONLY.then(on => {
     try { if (on || localStorage.getItem('rpzMoveNotice') === MOVE_NOTICE_V) return; } catch (e) {}
     if (document.getElementById('moveSplash')) return;
@@ -784,10 +784,10 @@
     d.innerHTML = '<div class="card" role="dialog" aria-modal="true" aria-labelledby="moveSplashT">' +
       '<button class="x" aria-label="Close">×</button>' +
       '<h2 id="moveSplashT">We\'re moving to sourdoughrides.com on Sunday, Dec 20!</h2>' +
-      '<ul><li>The exact time is still TBD: we\'ll announce it here tomorrow.</li>' +
+      '<ul><li>At about <b>2pm Central</b> (US) time.</li>' +
       '<li>All your settings and data are moved for you, within about an hour of the cutover.</li>' +
       '<li>On the new site, sign in with your <b>Discord</b> or <b>Google</b> button and off you go.</li>' +
-      '<li>The only thing to update: your iPhone Shortcut or Android bookmark for syncing, if you use one.</li></ul>' +
+      '<li>The only thing to update: your iPhone Shortcut or Android bookmark for syncing, if you use one. The old one keeps working for two weeks.</li></ul>' +
       '<p style="margin:0 0 8px">We really hope you enjoy having everything on one site. Tell us about any issues or ideas ' +
       'there, in Help › <b>Something wrong?</b></p>' +
       '<p style="margin:0"><b>Thanks for being on this journey with us!</b></p>' +
