@@ -732,6 +732,10 @@
         <div class="row" style="gap:8px"><button type="button" onclick="loadUsage()">Show usage</button>
           <button type="button" onclick="loadUsage(true)" title="Fetch Cloudflare's own daily totals for the last 30 days (needs the CF_ANALYTICS_TOKEN secret)">Import from Cloudflare</button></div>
         <div id="admUsage"></div>
+        <div class="setSub" style="margin-top:18px">Move export (private)</div>
+        <div class="muted" style="font-size:12px;margin-bottom:6px">Every rider's data for Sean's import, Strava sign-ins included: send it to Sean privately (never a channel or chat), and delete your copy once he confirms. Works once the beta is read-only.</div>
+        <div class="row" style="gap:8px"><button type="button" id="admExportBtn" onclick="admExport()">Prepare move export</button></div>
+        <div id="admExport" class="muted" style="font-size:13px;margin-top:6px"></div>
         </div>
       </details>
     </div>
@@ -1387,6 +1391,39 @@
       admSum(d.riders);
       admRender();
     } catch (e) { $('admRows').innerHTML = '<span class="muted">' + esc(e.message || String(e)) + '</span>'; }
+  }
+  // Move export (Dec 20): the same file as rpz-worker's scripts/merge-export.mjs, read one table per request
+  // (adminExport: read-only beta, Jim only), so Jim can send it to Sean from his phone. Kept in memory only.
+  let admExportFile = null;
+  async function admExport() {
+    const box = $('admExport'), btn = $('admExportBtn');
+    btn.disabled = true; admExportFile = null;
+    try {
+      box.textContent = 'Reading the list of tables…';
+      const head = await api('adminExport', {});
+      const data = { meta: { from: 'remote', at: head.at, version: 1 } }, counts = [];
+      for (const t of head.tables) {
+        box.textContent = 'Reading ' + t + '…';
+        const d = await api('adminExport', { table: t });
+        if (!d || d.table !== t || !Array.isArray(d.rows)) throw new Error('The ' + t + ' table came back damaged. Try again.');
+        data[t] = d.rows; counts.push(t + ' ' + d.rows.length.toLocaleString());
+      }
+      admExportFile = new File([JSON.stringify(data)], 'beta-export.json', { type: 'application/json' });
+      const share = !!(navigator.canShare && navigator.canShare({ files: [admExportFile] }));
+      box.innerHTML = '<div>Ready: beta-export.json, ' + esc((admExportFile.size / 1048576).toFixed(1)) + ' MB · ' + esc(counts.join(', ')) + '</div>' +
+        '<div class="row" style="gap:8px;margin-top:6px">' + (share ? '<button type="button" onclick="admExportShare()">Share…</button>' : '') +
+        '<button type="button" onclick="admExportSave()">Download</button></div>';
+    } catch (e) { box.textContent = e.message || String(e); }
+    btn.disabled = false;
+  }
+  async function admExportShare() {
+    try { await navigator.share({ files: [admExportFile], title: 'beta-export.json' }); }
+    catch (e) { if (e && e.name !== 'AbortError') toast('Sharing didn\'t work: try Download.'); }
+  }
+  function admExportSave() {
+    const a = document.createElement('a'), url = URL.createObjectURL(admExportFile);
+    a.href = url; a.download = 'beta-export.json'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
   // Usage and D1 cost (admins): our per-request tallies, plus Cloudflare's own daily totals when imported.
   async function loadUsage(importCf) {

@@ -8,7 +8,7 @@ Shows each script's own output, then a summary; exits 1 if any failed.
 import os, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPTS = ['app_power', 'bm_power', 'bm_power_sourdough', 'bm_power_lite', 'ride_countdown', 'ride_demo', 'feedback_app', 'manual_library', 'progress_cards', 'verified', 'help_sync', 'readonly_banner', 'move_splash']   # add new scripts here
+SCRIPTS = ['app_power', 'bm_power', 'bm_power_sourdough', 'bm_power_lite', 'ride_countdown', 'ride_demo', 'feedback_app', 'manual_library', 'progress_cards', 'verified', 'help_sync', 'readonly_banner', 'move_splash', 'admin_export']   # add new scripts here
 
 names = [n[:-3] if n.endswith('.py') else n for n in sys.argv[1:]] or SCRIPTS
 results = []
